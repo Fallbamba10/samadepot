@@ -1,0 +1,38 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1200" height="630" fill="#0F1923"/>
+  <!-- Fond dégradé subtil -->
+  <rect width="1200" height="630" fill="url(#grad)" opacity="0.4"/>
+  <defs>
+    <linearGradient id="grad" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14683C" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#0F1923" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Logo SD -->
+  <rect x="80" y="80" width="72" height="72" rx="18" fill="#14683C"/>
+  <text x="116" y="128" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="28" font-weight="800" fill="white">SD</text>
+
+  <!-- Nom -->
+  <text x="170" y="126" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="700" fill="white">SamaDepot</text>
+
+  <!-- Headline principale -->
+  <text x="80" y="290" font-family="system-ui, -apple-system, sans-serif" font-size="68" font-weight="800" fill="white">Chaque devoir</text>
+  <text x="80" y="370" font-family="system-ui, -apple-system, sans-serif" font-size="68" font-weight="800" fill="white">mérite <tspan fill="#22C55E">une preuve.</tspan></text>
+
+  <!-- Sous-titre -->
+  <text x="80" y="440" font-family="system-ui, -apple-system, sans-serif" font-size="26" fill="#94A3B8">Dépôts horodatés · Récépissés SHA-256 · Suivi de classe</text>
+
+  <!-- Badge -->
+  <rect x="80" y="500" width="340" height="44" rx="22" fill="#14683C" fill-opacity="0.3" stroke="#14683C" stroke-width="1.5"/>
+  <text x="250" y="527" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="600" fill="#4ADE80">Conçu pour l'Afrique de l'Ouest</text>
+
+  <!-- Élément décoratif droite -->
+  <rect x="820" y="200" width="300" height="220" rx="24" fill="#1E293B" stroke="#334155" stroke-width="1.5"/>
+  <rect x="840" y="220" width="180" height="12" rx="6" fill="#334155"/>
+  <rect x="840" y="244" width="120" height="8" rx="4" fill="#1E3A2A"/>
+  <rect x="840" y="276" width="260" height="40" rx="8" fill="#1E3A2A" stroke="#14683C" stroke-width="1"/>
+  <text x="970" y="301" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" fill="#4ADE80" font-weight="600">Dépôt SD-2026-00421 ✓</text>
+  <rect x="840" y="330" width="260" height="28" rx="6" fill="#1E2D40"/>
+  <rect x="840" y="368" width="260" height="28" rx="6" fill="#1E2D40"/>
+</svg>

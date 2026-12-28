@@ -50,6 +50,10 @@ export const metadata: Metadata = {
       "Dépôts horodatés, récépissés SHA-256, suivi de classe en temps réel.",
     images: ["/og-image.svg"],
   },
+  icons: {
+    icon: "/logoSD.png",
+    apple: "/logoSD.png",
+  },
   robots: {
     index: true,
     follow: true,

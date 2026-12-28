@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import {
   BookOpenCheck,
@@ -54,9 +55,7 @@ export async function AppShell({
     <div className="min-h-screen bg-canvas">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-72 border-r border-line bg-white lg:block">
         <div className="flex h-16 items-center gap-3 border-b border-line px-5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">
-            SD
-          </div>
+          <Image src="/logoSD.png" alt="SamaDepot" width={40} height={40} className="h-10 w-10" />
           <div>
             <div className="text-sm font-bold text-ink">SamaDepot</div>
             <div className="max-w-[160px] truncate text-xs text-muted">{universityName}</div>
@@ -94,9 +93,7 @@ export async function AppShell({
       <div className="lg:pl-72">
         <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-line bg-white/90 px-4 backdrop-blur md:px-8">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-xs font-bold text-white lg:hidden">
-              SD
-            </div>
+            <Image src="/logoSD.png" alt="SamaDepot" width={36} height={36} className="h-9 w-9 lg:hidden" />
             <span className="text-sm font-bold text-ink lg:hidden">SamaDepot</span>
             <div className="hidden items-center gap-2 text-sm text-muted lg:flex">
               <GraduationCap className="h-4 w-4 text-brand-600" />
