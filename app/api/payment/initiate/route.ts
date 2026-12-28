@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const plan = body.plan as PlanId;
 
-  if (!plan || !PLAN_PRICES[plan]) {
+  if (!plan || !Object.hasOwn(PLAN_PRICES, plan)) {
     return NextResponse.json({ error: "Plan invalide" }, { status: 400 });
   }
 
@@ -30,13 +30,20 @@ export async function POST(request: NextRequest) {
   const refCommand = generateRef(uni.id);
 
   // Sauvegarder la commande en attente
-  await supabaseAdmin.from("payment_orders").insert({
+  const { error: orderError } = await supabaseAdmin.from("payment_orders").insert({
     ref_command:    refCommand,
     university_id:  uni.id,
     plan,
     amount_fcfa:    PLAN_PRICES[plan].priceFcfa,
     status:         "pending",
   });
+
+  // Sans commande en base, le webhook ne pourrait pas activer le plan : on
+  // n'envoie pas l'utilisateur payer.
+  if (orderError) {
+    console.error("[PayTech] Échec création commande", orderError);
+    return NextResponse.json({ error: "Impossible de créer la commande." }, { status: 500 });
+  }
 
   const result = await initiatePayment({
     plan,

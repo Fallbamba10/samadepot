@@ -164,7 +164,7 @@ export default async function SuperAdminPage() {
           label="Stockage utilisé"
           value={globalStats.totalStorageMb >= 1024
             ? `${(globalStats.totalStorageMb / 1024).toFixed(1)} Go`
-            : `${globalStats.totalStorageMb} Mo`}
+            : `${Math.round(globalStats.totalStorageMb)} Mo`}
           color="slate"
         />
       </div>

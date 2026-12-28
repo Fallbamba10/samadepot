@@ -84,18 +84,31 @@ export function generateRef(universityId: string): string {
   return `SD-${universityId.slice(0, 8).toUpperCase()}-${Date.now()}`;
 }
 
-// Vérifie la signature HMAC du webhook IPN
+// Vérifie l'authenticité d'un IPN PayTech : PayTech envoie le SHA-256 de nos
+// clés API. Refuse tout si les clés ne sont pas configurées (sinon le hash
+// d'une chaîne vide serait accepté).
 export function verifyWebhookSignature(
-  payload: { amount: number; ref_command: string; api_key_sha256: string; api_secret_sha256: string }
+  payload: { api_key_sha256?: string | null; api_secret_sha256?: string | null }
 ): boolean {
-  const apiKey    = process.env.PAYTECH_API_KEY ?? "";
-  const apiSecret = process.env.PAYTECH_API_SECRET ?? "";
+  const apiKey    = process.env.PAYTECH_API_KEY;
+  const apiSecret = process.env.PAYTECH_API_SECRET;
+  if (!apiKey || !apiSecret) return false;
+  if (!payload.api_key_sha256 || !payload.api_secret_sha256) return false;
 
   const expectedKeyHash    = crypto.createHash("sha256").update(apiKey).digest("hex");
   const expectedSecretHash = crypto.createHash("sha256").update(apiSecret).digest("hex");
 
   return (
-    payload.api_key_sha256    === expectedKeyHash &&
-    payload.api_secret_sha256 === expectedSecretHash
+    safeEqual(payload.api_key_sha256, expectedKeyHash) &&
+    safeEqual(payload.api_secret_sha256, expectedSecretHash)
   );
 }
+
+function safeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+}
+
+// Durée d'un abonnement payé (tarification mensuelle)
+export const PLAN_DURATION_MONTHS = 1;

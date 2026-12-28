@@ -114,7 +114,7 @@ CREATE TABLE universities (
   plan            university_plan NOT NULL DEFAULT 'free',
   plan_expires_at TIMESTAMPTZ,
   max_storage_gb  INTEGER NOT NULL DEFAULT 5,      -- Quota stockage en Go
-  used_storage_mb BIGINT  NOT NULL DEFAULT 0,      -- Stockage utilisé en Mo
+  used_storage_mb NUMERIC(12,2) NOT NULL DEFAULT 0, -- Stockage utilisé en Mo
   is_active       BOOLEAN NOT NULL DEFAULT TRUE,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()

@@ -50,7 +50,7 @@ export async function getDashboardStats(): Promise<Stat[]> {
     },
     {
       label: "Stockage",
-      value: `${data.used_storage_mb ?? 0} Mo`,
+      value: `${Math.round(Number(data.used_storage_mb ?? 0))} Mo`,
       detail: `Sur ${data.max_storage_gb ?? 0} Go disponibles`
     }
   ];

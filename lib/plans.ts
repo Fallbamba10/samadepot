@@ -67,7 +67,7 @@ export async function checkPlanLimit(
   const limits = getPlanLimits(uni.plan ?? "free");
 
   if (check === "storage") {
-    const usedGb = (uni.used_storage_mb + (extraMb ?? 0)) / 1024;
+    const usedGb = (Number(uni.used_storage_mb ?? 0) + (extraMb ?? 0)) / 1024;
     if (usedGb > limits.maxStorageGb) {
       return {
         allowed: false,

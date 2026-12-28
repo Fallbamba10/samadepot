@@ -46,12 +46,13 @@ export function UniCard({ uni, onDeleted }: { uni: UniversityRow; onDeleted: (id
   const [error, setError] = useState<string | null>(null);
 
   const plan = PLAN_META[currentPlan] ?? PLAN_META.free;
+  const usedMb = Number(uni.used_storage_mb ?? 0);
   const storagePct = uni.max_storage_gb > 0
-    ? Math.min(100, Math.round((uni.used_storage_mb / (uni.max_storage_gb * 1024)) * 100))
+    ? Math.min(100, Math.round((usedMb / (uni.max_storage_gb * 1024)) * 100))
     : 0;
-  const storageUsed = uni.used_storage_mb >= 1024
-    ? `${(uni.used_storage_mb / 1024).toFixed(1)} Go`
-    : `${uni.used_storage_mb} Mo`;
+  const storageUsed = usedMb >= 1024
+    ? `${(usedMb / 1024).toFixed(1)} Go`
+    : `${Math.round(usedMb)} Mo`;
 
   async function patch(body: Record<string, unknown>) {
     setPatching(true);

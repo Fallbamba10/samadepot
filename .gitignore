@@ -9,3 +9,5 @@ coverage
 /tmp
 sd-screenshot.mjs
 .vercel
+
+.DS_Store
