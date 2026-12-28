@@ -40,7 +40,7 @@ export const PLAN_LIMITS: Record<PlanId | "standard", PlanLimits> = {
     maxTeachers: 99_999,
     maxStudents: 99_999,
     maxSpaces: 99_999,
-    maxStorageGb: 100,
+    maxStorageGb: 50,
   },
 };
 

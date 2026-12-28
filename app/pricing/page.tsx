@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -84,7 +85,7 @@ const FAQ = [
   },
   {
     q: "Comment fonctionne le paiement ?",
-    a: "Le paiement se fait mensuellement via Orange Money, Wave ou virement bancaire. Aucune carte internationale n'est requise."
+    a: "L'abonnement est mensuel et se paie en ligne via PayTech : Orange Money, Wave, Free Money ou carte bancaire. Tout est en FCFA, aucune carte internationale n'est requise. Le plan est activé dès la confirmation du paiement."
   },
   {
     q: "Que se passe-t-il si on dépasse le quota d'étudiants ?",
@@ -96,7 +97,7 @@ const FAQ = [
   },
   {
     q: "Est-ce qu'on peut tester avant de s'engager ?",
-    a: "Oui. Inscrivez votre université sur le plan Starter, configurez vos classes et professeurs, et prenez votre temps pour évaluer la plateforme."
+    a: "Oui. Inscrivez votre université sur le plan Gratuit, sans limite de durée, configurez vos classes et professeurs, et prenez votre temps pour évaluer la plateforme."
   }
 ];
 
@@ -107,7 +108,7 @@ export default function PricingPage() {
       <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 md:px-8">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-sm font-bold text-white">SD</div>
+            <Image src="/logoSD.png" alt="" width={36} height={36} className="h-9 w-9" />
             <span className="text-base font-bold text-slate-900">SamaDepot</span>
           </Link>
           <div className="flex items-center gap-3">
@@ -129,7 +130,7 @@ export default function PricingPage() {
           Un prix adapté à chaque université
         </h1>
         <p className="mx-auto mt-4 max-w-xl text-lg text-slate-500">
-          Commencez gratuitement. Évoluez selon vos besoins. Payez en FCFA via Orange Money ou Wave.
+          Commencez gratuitement. Évoluez selon vos besoins. Payez en FCFA par mobile money.
         </p>
       </section>
 
@@ -197,7 +198,7 @@ export default function PricingPage() {
         <div className="mt-6 flex flex-col items-center gap-2 rounded-2xl border border-brand-100 bg-brand-50 px-6 py-4 text-center sm:flex-row sm:text-left">
           <GraduationCap className="h-5 w-5 shrink-0 text-brand-600" />
           <p className="text-sm text-brand-700">
-            <strong>Paiement 100% local</strong> — Orange Money, Wave, Free Money ou virement bancaire. Aucune carte internationale requise.
+            <strong>Paiement 100% local</strong> — Orange Money, Wave ou Free Money via PayTech. Aucune carte internationale requise.
           </p>
         </div>
       </section>
@@ -239,7 +240,7 @@ export default function PricingPage() {
       <footer className="border-t border-slate-100 py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-2 px-4 text-center md:px-8">
           <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-600 text-xs font-bold text-white">SD</div>
+            <Image src="/logoSD.png" alt="" width={28} height={28} className="h-7 w-7" />
             <span className="text-sm font-bold text-slate-700">SamaDepot</span>
           </div>
           <p className="text-xs text-slate-400">Plateforme de dépôt de travaux universitaires · Dakar, Sénégal</p>
