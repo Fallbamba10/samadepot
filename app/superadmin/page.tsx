@@ -21,7 +21,6 @@ type UniversityRow = {
   slug: string;
   plan: string;
   is_active: boolean;
-  max_storage_gb: number;
   used_storage_mb: number;
   created_at: string;
   totalUsers: number;
@@ -83,7 +82,7 @@ export default async function SuperAdminPage() {
 
     const { data: unis } = await supabaseAdmin
       .from("universities")
-      .select("id,name,slug,plan,is_active,max_storage_gb,used_storage_mb,created_at")
+      .select("id,name,slug,plan,is_active,used_storage_mb,created_at")
       .order("created_at", { ascending: false });
 
     if (unis && unis.length > 0) {

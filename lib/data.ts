@@ -5,6 +5,7 @@ import {
   hasSupabaseAdminConfig
 } from "@/lib/supabase-admin";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { getPlanLimits } from "@/lib/plans";
 import type {
   AcademicOptions,
   AdminDashboard,
@@ -51,7 +52,7 @@ export async function getDashboardStats(): Promise<Stat[]> {
     {
       label: "Stockage",
       value: `${Math.round(Number(data.used_storage_mb ?? 0))} Mo`,
-      detail: `Sur ${data.max_storage_gb ?? 0} Go disponibles`
+      detail: `Sur ${getPlanLimits(data.plan ?? "free").maxStorageGb} Go disponibles`
     }
   ];
 }
@@ -306,7 +307,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
       totalTeachers: 0,
       totalSpaces: 0,
       usedStorageMb: 0,
-      maxStorageGb: 0,
+      maxStorageGb: getPlanLimits("free").maxStorageGb,
       universityName: "Université",
       plan: "free"
     };
@@ -321,7 +322,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
     totalTeachers,
     totalSpaces: Number(data.total_spaces ?? 0),
     usedStorageMb: Number(data.used_storage_mb ?? 0),
-    maxStorageGb: Number(data.max_storage_gb ?? 0),
+    maxStorageGb: getPlanLimits(data.plan ?? "free").maxStorageGb,
     universityName: data.name ?? "Université",
     plan: data.plan ?? "free"
   };

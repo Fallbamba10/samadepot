@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, Database, Loader2, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getPlanLimits } from "@/lib/plans";
 
 type UniversityRow = {
   id: string;
@@ -11,7 +12,6 @@ type UniversityRow = {
   slug: string;
   plan: string;
   is_active: boolean;
-  max_storage_gb: number;
   used_storage_mb: number;
   totalStudents: number;
   totalTeachers: number;
@@ -47,9 +47,9 @@ export function UniCard({ uni, onDeleted }: { uni: UniversityRow; onDeleted: (id
 
   const plan = PLAN_META[currentPlan] ?? PLAN_META.free;
   const usedMb = Number(uni.used_storage_mb ?? 0);
-  const storagePct = uni.max_storage_gb > 0
-    ? Math.min(100, Math.round((usedMb / (uni.max_storage_gb * 1024)) * 100))
-    : 0;
+  // Quota réellement appliqué : celui du plan (voir lib/plans.ts)
+  const maxStorageGb = getPlanLimits(currentPlan).maxStorageGb;
+  const storagePct = Math.min(100, Math.round((usedMb / (maxStorageGb * 1024)) * 100));
   const storageUsed = usedMb >= 1024
     ? `${(usedMb / 1024).toFixed(1)} Go`
     : `${Math.round(usedMb)} Mo`;
@@ -133,7 +133,7 @@ export function UniCard({ uni, onDeleted }: { uni: UniversityRow; onDeleted: (id
               <Database className="h-3 w-3" />
               Stockage
             </span>
-            <span>{storageUsed} / {uni.max_storage_gb} Go · {storagePct}%</span>
+            <span>{storageUsed} / {maxStorageGb} Go · {storagePct}%</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
             <div

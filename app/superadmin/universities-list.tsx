@@ -10,7 +10,6 @@ type UniversityRow = {
   slug: string;
   plan: string;
   is_active: boolean;
-  max_storage_gb: number;
   used_storage_mb: number;
   totalStudents: number;
   totalTeachers: number;

@@ -17,11 +17,19 @@ export async function PATCH(
   }
 
   const body = await request.json();
-  const allowed = ["plan", "is_active", "max_storage_gb"] as const;
+  // Le quota de stockage découle du plan (lib/plans.ts) : max_storage_gb n'est plus modifiable
+  const allowed = ["plan", "is_active"] as const;
   const update: Record<string, unknown> = {};
 
   for (const key of allowed) {
     if (key in body) update[key] = body[key];
+  }
+
+  if ("plan" in update && !["free", "basic", "premium"].includes(String(update.plan))) {
+    return NextResponse.json({ error: "Plan invalide" }, { status: 400 });
+  }
+  if ("is_active" in update && typeof update.is_active !== "boolean") {
+    return NextResponse.json({ error: "is_active doit être un booléen" }, { status: 400 });
   }
 
   if (Object.keys(update).length === 0) {
@@ -33,7 +41,7 @@ export async function PATCH(
     .from("universities")
     .update(update)
     .eq("id", id)
-    .select("id,name,plan,is_active,max_storage_gb")
+    .select("id,name,plan,is_active")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
