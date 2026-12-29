@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getSubmissionById } from "@/lib/data";
 import { getSiteUrl } from "@/lib/env";
+import { PrintButton } from "./print-button";
 
 export default async function SubmissionPrintPage({
   params,
@@ -57,13 +58,14 @@ export default async function SubmissionPrintPage({
         >
           ← Retour
         </a>
-        <button
-          onClick={() => window.print()}
-          style={{ padding: "8px 16px", borderRadius: 8, background: "#2563eb", color: "#fff", fontSize: 13, fontWeight: 600, border: "none", cursor: "pointer" }}
-          suppressHydrationWarning
+        <a
+          href={`/api/submissions/${id}/receipt`}
+          download
+          style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #14683C", background: "#fff", fontSize: 13, fontWeight: 600, color: "#14683C", textDecoration: "none" }}
         >
-          Imprimer / Enregistrer PDF
-        </button>
+          Télécharger le PDF
+        </a>
+        <PrintButton />
       </div>
 
       <div className="page">

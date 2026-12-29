@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, ClipboardCheck, Download, ExternalLink, FileCheck2, Hash, Printer, ReceiptText, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, Download, ExternalLink, FileCheck2, FileDown, Hash, ReceiptText, RefreshCw, ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { getCurrentUser } from "@/lib/auth";
@@ -108,14 +108,14 @@ export default async function SubmissionReceiptPage({
                   Déposer une nouvelle version
                 </Link>
               )}
-              <Link
-                href={`/submissions/${submission.id}/print`}
-                target="_blank"
-                className="focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-line bg-white px-4 text-sm font-semibold text-muted transition hover:text-ink"
+              <a
+                href={`/api/submissions/${submission.id}/receipt`}
+                download
+                className="focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-brand-600 bg-white px-4 text-sm font-semibold text-brand-600 transition hover:bg-brand-50"
               >
-                <Printer className="h-4 w-4 text-brand-600" />
-                Imprimer / Enregistrer PDF
-              </Link>
+                <FileDown className="h-4 w-4" />
+                Télécharger le récépissé (PDF)
+              </a>
               <Link
                 href={`/verify?id=${submission.id}`}
                 target="_blank"
