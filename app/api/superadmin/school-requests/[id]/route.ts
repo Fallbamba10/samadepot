@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { createSupabaseAdminClient, hasSupabaseAdminConfig } from "@/lib/supabase-admin";
 import { getSiteUrl } from "@/lib/env";
+import { getPlanLimits } from "@/lib/plans";
 
 export async function PATCH(
   request: Request,
@@ -96,9 +97,10 @@ export async function PATCH(
       name: req.university_name,
       slug: `${slug}-${Date.now().toString(36)}`,
       email_domain: req.email_domain,
-      plan: "basic",
+      // Toute école validée démarre en Gratuit ; elle passe en Basic/Premium en payant via PayTech
+      plan: "free",
       is_active: true,
-      max_storage_gb: 10
+      max_storage_gb: getPlanLimits("free").maxStorageGb
     })
     .select("id,name,slug")
     .single();
