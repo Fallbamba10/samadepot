@@ -17,8 +17,8 @@ export const createSpaceSchema = z.object({
   formatsAllowed: z.array(z.string().min(2)).min(1),
   maxSizeMb: z.number().int().min(1).max(500),
   targetLevel: z.string().max(20).optional(),
-  subjectId: z.string().uuid().optional(),
-  classIds: z.array(z.string().uuid()).optional(),
+  subjectId: z.guid().optional(),
+  classIds: z.array(z.guid()).optional(),
   allowLate: z.boolean().optional(),
   allowResubmit: z.boolean().optional()
 });
@@ -43,7 +43,7 @@ export const createUserSchema = z.object({
   email: z.string().email(),
   fullName: z.string().min(2).max(100),
   role: z.enum(["student", "teacher", "admin"]),
-  universityId: z.string().uuid(),
+  universityId: z.guid(),
   phone: z.string().max(20).optional(),
   studentNumber: z.string().max(30).optional(),
   departmentCode: z.string().max(20).optional(),
@@ -74,12 +74,12 @@ export const createSubjectSchema = z.object({
 });
 
 export const assignStudentClassSchema = z.object({
-  studentId: z.string().uuid(),
-  classId: z.string().uuid()
+  studentId: z.guid(),
+  classId: z.guid()
 });
 
 export const assignTeacherSchema = z.object({
-  teacherId: z.string().uuid(),
-  subjectId: z.string().uuid(),
-  classId: z.string().uuid()
+  teacherId: z.guid(),
+  subjectId: z.guid(),
+  classId: z.guid()
 });
