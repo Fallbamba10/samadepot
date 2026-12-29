@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { createHash } from "crypto";
 import { getCurrentUser } from "@/lib/auth";
 import {
@@ -7,6 +7,7 @@ import {
 } from "@/lib/supabase-admin";
 import { sendSubmissionReceivedEmail } from "@/lib/email";
 import { checkPlanLimit } from "@/lib/plans";
+import { getWhatsAppRecipient, sendDepositReceiptWhatsApp } from "@/lib/whatsapp";
 
 export async function GET() {
   const currentUser = await getCurrentUser();
@@ -207,45 +208,68 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: submissionError.message }, { status: 400 });
   }
 
-  // Notifie le prof (email + notification in-app) en arrière-plan
+  // Notifications après la réponse (after() : exécuté même une fois la réponse envoyée sur Vercel)
+  //  - prof : notification in-app + email
+  //  - étudiant : récépissé sur WhatsApp (si plan + accord + numéro)
   const teacherId = (space as any).teacher_id as string | undefined;
   const spaceTitle = (space as any).title ?? space.id;
   const submissionId = (submission as any).id as string;
+  const receivedAt = new Date((submission as any).submitted_at ?? Date.now());
 
-  void supabaseAdmin
-    .from("users")
-    .select("email,full_name")
-    .eq("id", teacherId ?? "")
-    .single()
-    .then(async ({ data: teacher }) => {
-      // Notification in-app pour le prof
-      if (teacherId) {
-        await supabaseAdmin.from("notifications").insert({
-          user_id: teacherId,
-          university_id: space.university_id,
-          type: "submission_received",
-          title: `Nouveau dépôt — ${spaceTitle}`,
-          body: `${currentUser.fullName} vient de déposer ${file.name}.`,
-          link: `/submissions/${submissionId}`,
-          is_read: false,
-        }).then(() => null, () => null);
-      }
-      // Email
-      if (teacher?.email) {
-        return sendSubmissionReceivedEmail({
-          teacherEmail: teacher.email,
-          teacherName: teacher.full_name ?? "Professeur",
-          studentName: currentUser.fullName,
+  after(async () => {
+    const tasks: Promise<unknown>[] = [];
+
+    if (teacherId) {
+      tasks.push(
+        Promise.resolve(
+          supabaseAdmin.from("notifications").insert({
+            user_id: teacherId,
+            university_id: space.university_id,
+            type: "submission_received",
+            title: `Nouveau dépôt — ${spaceTitle}`,
+            body: `${currentUser.fullName} vient de déposer ${file.name}.`,
+            link: `/submissions/${submissionId}`,
+            is_read: false,
+          })
+        ),
+        Promise.resolve(
+          supabaseAdmin.from("users").select("email,full_name").eq("id", teacherId).single()
+        ).then(({ data: teacher }) => {
+          if (!teacher?.email) return;
+          return sendSubmissionReceivedEmail({
+            teacherEmail: teacher.email,
+            teacherName: teacher.full_name ?? "Professeur",
+            studentName: currentUser.fullName,
+            spaceTitle,
+            spaceType: (space as any).type ?? "",
+            submissionId,
+            fileName: file.name,
+            submittedAt: receivedAt.toLocaleString("fr-FR", { timeZone: "Africa/Dakar" }),
+            isLate: Boolean(isLate)
+          });
+        })
+      );
+    }
+
+    tasks.push(
+      getWhatsAppRecipient(supabaseAdmin, currentUser.id).then((recipient) => {
+        if (!recipient) return;
+        return sendDepositReceiptWhatsApp({
+          to: recipient.phone,
+          firstName: recipient.firstName,
           spaceTitle,
-          spaceType: (space as any).type ?? "",
-          submissionId,
-          fileName: file.name,
-          submittedAt: new Date().toLocaleString("fr-FR"),
-          isLate: Boolean(isLate)
+          submittedAt: receivedAt,
+          fileHash: hash,
+          submissionId
         });
-      }
-    })
-    .then(() => null, () => null);
+      })
+    );
+
+    const results = await Promise.allSettled(tasks);
+    for (const r of results) {
+      if (r.status === "rejected") console.error("[Dépôt] notification échouée :", r.reason);
+    }
+  });
 
   return NextResponse.json(
     {

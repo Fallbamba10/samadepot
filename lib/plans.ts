@@ -5,6 +5,7 @@ export type PlanLimits = {
   maxStudents: number;
   maxSpaces: number;     // espaces actifs simultanément
   maxStorageGb: number;
+  whatsapp: boolean;     // notifications WhatsApp incluses
   label: string;
   priceFcfa: number | null;
 };
@@ -17,6 +18,7 @@ export const PLAN_LIMITS: Record<PlanId | "standard", PlanLimits> = {
     maxStudents: 200,
     maxSpaces: 99_999,
     maxStorageGb: 3,
+    whatsapp: false,
   },
   basic: {
     label: "Basic",
@@ -25,6 +27,7 @@ export const PLAN_LIMITS: Record<PlanId | "standard", PlanLimits> = {
     maxStudents: 1_500,
     maxSpaces: 99_999,
     maxStorageGb: 20,
+    whatsapp: true,
   },
   standard: {
     label: "Standard",
@@ -33,6 +36,7 @@ export const PLAN_LIMITS: Record<PlanId | "standard", PlanLimits> = {
     maxStudents: 99_999,
     maxSpaces: 99_999,
     maxStorageGb: 50,
+    whatsapp: true,
   },
   premium: {
     label: "Premium",
@@ -41,6 +45,7 @@ export const PLAN_LIMITS: Record<PlanId | "standard", PlanLimits> = {
     maxStudents: 99_999,
     maxSpaces: 99_999,
     maxStorageGb: 50,
+    whatsapp: true,
   },
 };
 

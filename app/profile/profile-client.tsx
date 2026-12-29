@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, Lock, Mail, Phone, Save, ShieldAlert, User } from "lucide-react";
+import { AlertCircle, CheckCircle2, Lock, Mail, MessageCircle, Phone, Save, ShieldAlert, User } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import type { AppUser } from "@/lib/auth";
 
@@ -13,13 +13,25 @@ const ROLE_LABELS: Record<string, string> = {
   superadmin: "Super Admin"
 };
 
-export function ProfileClient({ user }: { user: AppUser }) {
+export function ProfileClient({
+  user,
+  initialPhone,
+  initialWhatsAppOptIn,
+  whatsappAvailable
+}: {
+  user: AppUser;
+  initialPhone: string;
+  initialWhatsAppOptIn: boolean;
+  /** WhatsApp configuré et inclus dans le plan de l'université */
+  whatsappAvailable: boolean;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isForced = searchParams.get("force") === "1";
 
   const [fullName, setFullName] = useState(user.fullName);
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(initialPhone);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(initialWhatsAppOptIn);
   const [saving, setSaving] = useState(false);
   const [savedInfo, setSavedInfo] = useState(false);
   const [infoError, setInfoError] = useState<string | null>(null);
@@ -38,11 +50,12 @@ export function ProfileClient({ user }: { user: AppUser }) {
     const res = await fetch("/api/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fullName, phone: phone || undefined })
+      body: JSON.stringify({ fullName, phone, whatsappOptIn })
     });
     const json = await res.json();
     setSaving(false);
     if (!res.ok) { setInfoError(json.error ?? "Erreur"); return; }
+    if (json.data && "phone" in json.data) setPhone(json.data.phone ?? "");
     setSavedInfo(true);
     setTimeout(() => setSavedInfo(false), 3000);
   }
@@ -131,10 +144,14 @@ export function ProfileClient({ user }: { user: AppUser }) {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-ink">Téléphone (optionnel)</label>
+            <label htmlFor="profile-phone" className="mb-1.5 block text-xs font-semibold text-ink">Téléphone WhatsApp (optionnel)</label>
             <div className="relative">
               <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
               <input
+                id="profile-phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
                 value={phone}
                 onChange={e => setPhone(e.target.value)}
                 placeholder="+221 77 000 00 00"
@@ -142,6 +159,26 @@ export function ProfileClient({ user }: { user: AppUser }) {
               />
             </div>
           </div>
+
+          {whatsappAvailable && (
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-slate-50 p-3.5">
+              <input
+                type="checkbox"
+                checked={whatsappOptIn}
+                onChange={e => setWhatsappOptIn(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
+              />
+              <span className="text-sm">
+                <span className="flex items-center gap-1.5 font-semibold text-ink">
+                  <MessageCircle className="h-4 w-4 text-brand-600" aria-hidden="true" />
+                  Recevoir mes notifications sur WhatsApp
+                </span>
+                <span className="mt-0.5 block text-xs text-muted">
+                  Récépissé de dépôt, travail évalué, rappel de deadline. Désactivable à tout moment.
+                </span>
+              </span>
+            </label>
+          )}
 
           {infoError && (
             <div className="flex items-center gap-2 text-sm text-coral-500">

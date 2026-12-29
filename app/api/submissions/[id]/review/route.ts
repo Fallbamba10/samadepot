@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { reviewSubmissionSchema } from "@/lib/validation";
 import { sendReviewNotificationEmail } from "@/lib/email";
+import { getWhatsAppRecipient, sendReviewWhatsApp } from "@/lib/whatsapp";
 
 const statusByDecision = {
   validate: "validated",
@@ -106,13 +107,15 @@ export async function POST(
     new_value: { status: nextStatus, decision: parsed.data.decision }
   });
 
-  // Notification in-app + email à l'étudiant en arrière-plan
-  void supabaseAdmin
-    .from("submissions")
-    .select("student_id,file_name,university_id,submission_spaces(title)")
-    .eq("id", id)
-    .single()
-    .then(async ({ data: sub }) => {
+  // Notification in-app + email + WhatsApp à l'étudiant, après la réponse
+  // (after() : exécuté même une fois la réponse envoyée sur Vercel)
+  after(async () => {
+    const { data: sub } = await supabaseAdmin
+      .from("submissions")
+      .select("student_id,file_name,university_id,submission_spaces(title)")
+      .eq("id", id)
+      .single();
+    {
       if (!sub) return;
       const spaceTitle = Array.isArray(sub.submission_spaces)
         ? (sub.submission_spaces[0] as any)?.title
@@ -154,20 +157,37 @@ export async function POST(
         .select("email,full_name")
         .eq("id", sub.student_id)
         .single();
-      if (student?.email) {
-        await sendReviewNotificationEmail({
-          studentEmail: student.email,
-          studentName: student.full_name ?? "Étudiant",
-          teacherName: user.fullName,
-          spaceTitle,
-          decision: parsed.data.decision,
-          grade: parsed.data.grade,
-          comment: parsed.data.comment,
-          submissionId: id
-        });
+      const results = await Promise.allSettled([
+        student?.email
+          ? sendReviewNotificationEmail({
+              studentEmail: student.email,
+              studentName: student.full_name ?? "Étudiant",
+              teacherName: user.fullName,
+              spaceTitle,
+              decision: parsed.data.decision,
+              grade: parsed.data.grade,
+              comment: parsed.data.comment,
+              submissionId: id
+            })
+          : Promise.resolve(),
+        getWhatsAppRecipient(supabaseAdmin, sub.student_id).then((recipient) => {
+          if (!recipient) return;
+          return sendReviewWhatsApp({
+            to: recipient.phone,
+            firstName: recipient.firstName,
+            spaceTitle,
+            teacherName: user.fullName,
+            decision: parsed.data.decision,
+            grade: parsed.data.grade,
+            submissionId: id
+          });
+        })
+      ]);
+      for (const r of results) {
+        if (r.status === "rejected") console.error("[Évaluation] notification échouée :", r.reason);
       }
-    })
-    .then(() => null, () => null);
+    }
+  });
 
   return NextResponse.json({
     data: {

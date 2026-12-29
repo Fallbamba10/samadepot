@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient, hasSupabaseAdminConfig } from "@/lib/supabase-admin";
 import { getSiteUrl } from "@/lib/env";
+import { getPlanLimits } from "@/lib/plans";
+import { firstNameOf, hasWhatsAppConfig, normalizePhone, sendDeadlineReminderWhatsApp } from "@/lib/whatsapp";
 
 // Appelé par Vercel Cron toutes les heures
 // Envoie un rappel aux étudiants qui n'ont pas encore déposé,
@@ -19,8 +21,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Admin non configuré" }, { status: 500 });
   }
 
-  if (!process.env.RESEND_API_KEY) {
-    return NextResponse.json({ skipped: "RESEND_API_KEY absent" });
+  const emailEnabled = Boolean(process.env.RESEND_API_KEY);
+  const whatsappEnabled = hasWhatsAppConfig();
+  if (!emailEnabled && !whatsappEnabled) {
+    return NextResponse.json({ skipped: "Ni RESEND_API_KEY ni WhatsApp configurés" });
   }
 
   const supabaseAdmin = createSupabaseAdminClient();
@@ -31,7 +35,7 @@ export async function GET(request: Request) {
 
   const { data: spaces, error: spacesError } = await supabaseAdmin
     .from("submission_spaces")
-    .select("id,title,type,deadline,teacher_id,university_id,universities(name),users!teacher_id(full_name)")
+    .select("id,title,type,deadline,teacher_id,university_id,universities(name,plan),users!teacher_id(full_name)")
     .eq("is_active", true)
     .gt("deadline", now.toISOString())
     .lte("deadline", in24h.toISOString());
@@ -92,10 +96,33 @@ export async function GET(request: Request) {
     studentsByClass.set(m.class_id, [...existing, { id: user.id, email: user.email, name: user.full_name ?? "Étudiant" }]);
   }
 
+  // Numéros WhatsApp des étudiants qui ont donné leur accord (requête séparée :
+  // si la migration whatsapp_notifications.sql manque, les emails partent quand même)
+  const whatsappByStudent = new Map<string, string>();
+  if (whatsappEnabled) {
+    const studentIds = [...new Set([...studentsByClass.values()].flat().map((s) => s.id))];
+    for (let i = 0; i < studentIds.length; i += 500) {
+      const { data, error } = await supabaseAdmin
+        .from("users")
+        .select("id,phone")
+        .in("id", studentIds.slice(i, i + 500))
+        .eq("whatsapp_opt_in", true);
+      if (error) {
+        console.error("Cron deadline-reminder WhatsApp:", error.message);
+        break;
+      }
+      for (const u of data ?? []) {
+        const phone = normalizePhone(u.phone);
+        if (phone) whatsappByStudent.set(u.id, phone);
+      }
+    }
+  }
+
   const { Resend } = await import("resend");
-  const resend = new Resend(process.env.RESEND_API_KEY);
+  const resend = emailEnabled ? new Resend(process.env.RESEND_API_KEY) : null;
 
   let totalSent = 0;
+  let totalWhatsApp = 0;
 
   for (const space of spaces as any[]) {
     const classIds = classIdsBySpace.get(space.id) ?? [];
@@ -114,15 +141,16 @@ export async function GET(request: Request) {
     const teacherName = teacherUser?.full_name ?? "Professeur";
     const universityRow = Array.isArray(space.universities) ? space.universities[0] : space.universities;
     const universityName = universityRow?.name ?? "Université";
+    const planHasWhatsApp = getPlanLimits(universityRow?.plan ?? "free").whatsapp;
 
     // Dédupliquer les étudiants qui n'ont pas encore déposé
     const seen = new Set<string>();
-    const toNotify: { email: string; name: string }[] = [];
+    const toNotify: { id: string; email: string; name: string }[] = [];
     for (const classId of classIds) {
       for (const student of studentsByClass.get(classId) ?? []) {
         if (!seen.has(student.id) && !alreadySubmitted.has(student.id)) {
           seen.add(student.id);
-          toNotify.push({ email: student.email, name: student.name });
+          toNotify.push({ id: student.id, email: student.email, name: student.name });
         }
       }
     }
@@ -140,6 +168,27 @@ export async function GET(request: Request) {
       : `⏰ Plus que ${hoursLeft}h pour déposer`;
 
     const BATCH = 50;
+
+    // WhatsApp : seulement si le plan l'inclut et que l'étudiant a donné son accord
+    if (planHasWhatsApp) {
+      const waTargets = toNotify.filter((s) => whatsappByStudent.has(s.id));
+      for (let i = 0; i < waTargets.length; i += BATCH) {
+        const results = await Promise.allSettled(
+          waTargets.slice(i, i + BATCH).map((s) =>
+            sendDeadlineReminderWhatsApp({
+              to: whatsappByStudent.get(s.id)!,
+              firstName: firstNameOf(s.name),
+              spaceTitle: space.title,
+              deadline: deadlineDate,
+              spaceId: space.id
+            })
+          )
+        );
+        totalWhatsApp += results.filter((r) => r.status === "fulfilled" && r.value.ok).length;
+      }
+    }
+
+    if (!resend) continue;
     for (let i = 0; i < toNotify.length; i += BATCH) {
       const batch = toNotify.slice(i, i + BATCH);
       await Promise.allSettled(
@@ -209,7 +258,8 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     sent: totalSent,
+    whatsapp: totalWhatsApp,
     spaces: spaces.length,
-    message: `${totalSent} rappels envoyés pour ${spaces.length} espace(s)`
+    message: `${totalSent} emails et ${totalWhatsApp} WhatsApp envoyés pour ${spaces.length} espace(s)`
   });
 }
