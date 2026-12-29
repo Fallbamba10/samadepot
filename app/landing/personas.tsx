@@ -12,7 +12,7 @@ const PERSONAS = [
       "Créez un espace de dépôt en 2 minutes",
       "Voyez qui a rendu, qui est en retard — en temps réel",
       "Notez et commentez directement sur la plateforme",
-      "Exportez les résultats en CSV pour les PV",
+      "Suivez taux de rendu, retards et moyennes par espace",
     ],
     accent: "brand",
   },
@@ -22,7 +22,7 @@ const PERSONAS = [
     subtitle: "Déposez tranquille, avec la preuve",
     points: [
       "Déposez depuis votre téléphone en 30 secondes",
-      "Recevez un récépissé horodaté immédiat",
+      "Recevez un récépissé horodaté, téléchargeable en PDF",
       "Partagez la preuve sur WhatsApp si besoin",
       "Consultez vos notes et retours au même endroit",
     ],
@@ -33,7 +33,7 @@ const PERSONAS = [
     title: "Administration",
     subtitle: "Pilotez sans papier",
     points: [
-      "Vue d'ensemble de tous les départements",
+      "Statistiques par classe et par professeur",
       "Import CSV de 500 étudiants en un clic",
       "Quotas et plans adaptés à votre taille",
       "Données isolées, conformes, exportables",

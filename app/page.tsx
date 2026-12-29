@@ -16,6 +16,8 @@ import {
   X,
   Smartphone,
   BarChart3,
+  FileSpreadsheet,
+  TrendingUp,
   Zap,
 } from "lucide-react";
 import { RegistrationForm } from "./registration-form";
@@ -262,9 +264,12 @@ export default function LandingPage() {
                     <Hash className="h-3.5 w-3.5 shrink-0 text-brand-600" />
                     <p className="break-all font-mono text-[10px] text-slate-400">a83c91e4f0b9c8d…2f1b7c3e5d4a8f06</p>
                   </div>
-                  <div className="mt-4 grid grid-cols-2 gap-2">
+                  <div className="mt-4 grid grid-cols-3 gap-2">
                     <div className="flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] py-2.5 text-xs font-bold text-white">
                       <Share2 className="h-3.5 w-3.5" /> Partager
+                    </div>
+                    <div className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-600 py-2.5 text-xs font-semibold text-brand-600">
+                      <FileCheck2 className="h-3.5 w-3.5" /> PDF
                     </div>
                     <div className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-2.5 text-xs font-semibold text-slate-600">
                       <ShieldCheck className="h-3.5 w-3.5 text-brand-600" /> Vérifier
@@ -380,7 +385,7 @@ export default function LandingPage() {
                     L&apos;étudiant le reçoit en 3 secondes. C&apos;est sa preuve — personne ne peut la contester.
                   </p>
                   <ul className="mt-4 space-y-2">
-                    {["Signature cryptographique inaltérable", "Vérifiable publiquement, sans compte", "Partageable sur WhatsApp en 1 tap"].map(item => (
+                    {["Signature cryptographique inaltérable", "Téléchargeable en PDF, avec QR code de vérification", "Vérifiable publiquement, sans compte", "Partageable sur WhatsApp en 1 tap"].map(item => (
                       <li key={item} className="flex items-center gap-2 text-sm text-slate-600">
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-600" />
                         {item}
@@ -415,7 +420,7 @@ export default function LandingPage() {
           </FadeIn>
 
           {/* Grille features secondaires */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
               {
                 icon: <BarChart3 className="h-5 w-5" />,
@@ -431,6 +436,16 @@ export default function LandingPage() {
                 icon: <Share2 className="h-5 w-5" />,
                 title: "Partage WhatsApp",
                 desc: "Le récépissé se partage en un tap. La preuve circule là où les gens communiquent.",
+              },
+              {
+                icon: <TrendingUp className="h-5 w-5" />,
+                title: "Statistiques",
+                desc: "Taux de rendu, retards, moyennes et délais de correction, par espace, par classe et par professeur.",
+              },
+              {
+                icon: <FileSpreadsheet className="h-5 w-5" />,
+                title: "Export pour les PV",
+                desc: "Chaque espace s'exporte en CSV : rendus, dates, retards, notes. Prêt pour les délibérations.",
               },
               {
                 icon: <Lock className="h-5 w-5" />,
@@ -491,7 +506,7 @@ export default function LandingPage() {
                 name: "Gratuit",
                 price: "0",
                 sub: "FCFA / mois",
-                details: ["10 professeurs", "200 étudiants", "3 Go de stockage", "Récépissés SHA-256", "Suivi de classe"],
+                details: ["10 professeurs", "200 étudiants", "3 Go de stockage", "Récépissés PDF avec QR code", "Suivi de classe et statistiques"],
                 cta: "Commencer",
                 highlight: false,
               },

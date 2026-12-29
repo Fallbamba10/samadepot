@@ -16,7 +16,7 @@ const CASES = [
     who: "Étudiant",
     situation: "« Je n'ai jamais reçu ton devoir. »",
     outcome:
-      "Il montre son récépissé : numéro de dépôt, date et heure exactes, empreinte SHA-256. N'importe qui peut le vérifier sur la page publique de vérification, sans compte.",
+      "Il télécharge son récépissé en PDF : numéro de dépôt, date et heure exactes, empreinte SHA-256. Le QR code mène à la page de vérification publique, accessible à tous sans compte.",
   },
   {
     icon: <FileSpreadsheet className="h-5 w-5" />,

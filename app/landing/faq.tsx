@@ -10,6 +10,10 @@ const QUESTIONS = [
     a: "WhatsApp ne prouve rien : pas d'horodatage certifié, pas de hash cryptographique, pas de suivi de classe. Quand un étudiant dit \"j'ai envoyé à temps\", vous n'avez aucun moyen de vérifier. SamaDepot crée une preuve irréfutable pour chaque dépôt.",
   },
   {
+    q: "L'étudiant peut-il présenter une preuve à la scolarité ?",
+    a: "Oui. Chaque dépôt donne un récépissé téléchargeable en PDF : nom, travail, date et heure exactes, empreinte SHA-256 du fichier. Son QR code ouvre la page de vérification publique, où la scolarité ou un jury peut confirmer le dépôt sans créer de compte.",
+  },
+  {
     q: "Mes données sont-elles en sécurité ?",
     a: "Oui. Chaque université est isolée techniquement (Row Level Security) : aucun autre établissement ne peut voir vos données. Les fichiers déposés ne sont pas publics, ils ne se téléchargent que via des liens temporaires réservés aux personnes autorisées.",
   },
