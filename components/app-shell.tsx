@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
+  BarChart3,
   BookOpenCheck,
   Building2,
   FileCheck2,
@@ -21,6 +22,7 @@ const allNavItems = [
   { label: "Espaces", href: "/spaces", icon: BookOpenCheck, roles: ["student", "teacher", "admin"] },
   { label: "Depots", href: "/submissions", icon: UploadCloud, roles: ["student", "teacher", "admin"] },
   { label: "Professeur", href: "/teacher", icon: FileCheck2, roles: ["teacher", "admin"] },
+  { label: "Statistiques", href: "/stats", icon: BarChart3, roles: ["teacher", "admin"] },
   { label: "Admin", href: "/admin", icon: Building2, roles: ["admin", "superadmin"] },
   { label: "Universites", href: "/superadmin", icon: Building2, roles: ["superadmin"] }
 ] as const;

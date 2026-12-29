@@ -14,6 +14,7 @@ class Query implements PromiseLike<{ data: any; error: any; count?: number | nul
   private countMode = false;
   private headOnly = false;
   private mode: "many" | "single" | "maybeSingle" = "many";
+  private window: [number, number] | null = null;
 
   constructor(private db: FakeSupabase, private table: string) {}
 
@@ -58,6 +59,10 @@ class Query implements PromiseLike<{ data: any; error: any; count?: number | nul
   limit() {
     return this;
   }
+  range(from: number, to: number) {
+    this.window = [from, to];
+    return this;
+  }
   single() {
     this.mode = "single";
     return this;
@@ -89,7 +94,8 @@ class Query implements PromiseLike<{ data: any; error: any; count?: number | nul
     if (this.countMode) {
       return { data: this.headOnly ? null : matched, error: null, count: matched.length };
     }
-    return this.shape(matched.map((r) => ({ ...r })));
+    const page = this.window ? matched.slice(this.window[0], this.window[1] + 1) : matched;
+    return this.shape(page.map((r) => ({ ...r })));
   }
 
   private shape(data: Row[] | null) {

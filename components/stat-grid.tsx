@@ -1,8 +1,8 @@
 import type { Stat } from "@/types";
 
-export function StatGrid({ stats }: { stats: Stat[] }) {
+export function StatGrid({ stats, className = "grid gap-3 sm:grid-cols-2 xl:grid-cols-4" }: { stats: Stat[]; className?: string }) {
   return (
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <section className={className}>
       {stats.map((stat) => (
         <div
           key={stat.label}
