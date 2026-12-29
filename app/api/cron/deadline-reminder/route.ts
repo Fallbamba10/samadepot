@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { createSupabaseAdminClient, hasSupabaseAdminConfig } from "@/lib/supabase-admin";
 import { getSiteUrl } from "@/lib/env";
 import { getPlanLimits } from "@/lib/plans";
@@ -7,7 +8,15 @@ import { firstNameOf, hasWhatsAppConfig, normalizePhone, sendDeadlineReminderWha
 // Appelé par Vercel Cron toutes les heures
 // Envoie un rappel aux étudiants qui n'ont pas encore déposé,
 // pour les espaces dont la deadline est dans les prochaines 24h.
-export async function GET(request: Request) {
+// Surveillé par Sentry (Crons) : alerte si le job échoue ou ne tourne pas à l'heure prévue
+export function GET(request: Request) {
+  return Sentry.withMonitor("deadline-reminder", () => runCron(request), {
+    schedule: { type: "crontab", value: "0 8 * * *" },
+    timezone: "UTC",
+  });
+}
+
+async function runCron(request: Request) {
   // Vérifier le secret cron pour éviter les appels non autorisés
   const authHeader = request.headers.get("authorization");
   if (
@@ -42,6 +51,7 @@ export async function GET(request: Request) {
 
   if (spacesError) {
     console.error("Cron deadline-reminder spaces error:", spacesError.message);
+    Sentry.captureMessage(`Cron deadline-reminder : ${spacesError.message}`, { level: "error", tags: { area: "cron", cron: "deadline-reminder" } });
     return NextResponse.json({ error: spacesError.message }, { status: 500 });
   }
 
@@ -109,6 +119,7 @@ export async function GET(request: Request) {
         .eq("whatsapp_opt_in", true);
       if (error) {
         console.error("Cron deadline-reminder WhatsApp:", error.message);
+        Sentry.captureMessage(`Cron deadline-reminder : ${error.message}`, { level: "error", tags: { area: "cron", cron: "deadline-reminder" } });
         break;
       }
       for (const u of data ?? []) {

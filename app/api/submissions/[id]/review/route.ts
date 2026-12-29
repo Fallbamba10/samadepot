@@ -1,4 +1,5 @@
 import { NextResponse, after } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { getCurrentUser } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { reviewSubmissionSchema } from "@/lib/validation";
@@ -184,7 +185,10 @@ export async function POST(
         })
       ]);
       for (const r of results) {
-        if (r.status === "rejected") console.error("[Évaluation] notification échouée :", r.reason);
+        if (r.status === "rejected") {
+          console.error("[Évaluation] notification échouée :", r.reason);
+          Sentry.captureException(r.reason, { tags: { area: "notifications", event: "review" } });
+        }
       }
     }
   });

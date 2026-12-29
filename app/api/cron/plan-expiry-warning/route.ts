@@ -1,10 +1,19 @@
 import { NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { createSupabaseAdminClient, hasSupabaseAdminConfig } from "@/lib/supabase-admin";
 import { sendPlanExpiryWarningEmail } from "@/lib/email";
 
 // Appelé par Vercel Cron chaque jour à 9h UTC
 // Envoie un email de préavis aux admins dont le plan expire dans 7 jours
-export async function GET(request: Request) {
+// Surveillé par Sentry (Crons) : alerte si le job échoue ou ne tourne pas à l'heure prévue
+export function GET(request: Request) {
+  return Sentry.withMonitor("plan-expiry-warning", () => runCron(request), {
+    schedule: { type: "crontab", value: "0 9 * * *" },
+    timezone: "UTC",
+  });
+}
+
+async function runCron(request: Request) {
   const authHeader = request.headers.get("authorization");
   if (
     process.env.CRON_SECRET &&
@@ -37,6 +46,7 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error("Cron plan-expiry-warning error:", error.message);
+    Sentry.captureMessage(`Cron plan-expiry-warning : ${error.message}`, { level: "error", tags: { area: "cron", cron: "plan-expiry-warning" } });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 

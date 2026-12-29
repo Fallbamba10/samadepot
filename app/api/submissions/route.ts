@@ -1,4 +1,5 @@
 import { NextResponse, after } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { createHash } from "crypto";
 import { getCurrentUser } from "@/lib/auth";
 import {
@@ -267,7 +268,10 @@ export async function POST(request: Request) {
 
     const results = await Promise.allSettled(tasks);
     for (const r of results) {
-      if (r.status === "rejected") console.error("[Dépôt] notification échouée :", r.reason);
+      if (r.status === "rejected") {
+        console.error("[Dépôt] notification échouée :", r.reason);
+        Sentry.captureException(r.reason, { tags: { area: "notifications", event: "submission_received" } });
+      }
     }
   });
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { verifyWebhookSignature, PLAN_DURATION_MONTHS, PLAN_PRICES, type PlanId } from "@/lib/paytech";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -59,6 +60,11 @@ export async function POST(request: NextRequest) {
 
   if (!Number.isFinite(amount) || amount < order.amount_fcfa) {
     console.error("[PayTech IPN] Montant incorrect", refCommand, { recu: amount, attendu: order.amount_fcfa });
+    Sentry.captureMessage("PayTech : montant incorrect", {
+      level: "warning",
+      tags: { area: "payment" },
+      extra: { refCommand, recu: amount, attendu: order.amount_fcfa },
+    });
     return NextResponse.json({ ok: false, error: "Montant incorrect" }, { status: 400 });
   }
 
@@ -97,6 +103,11 @@ export async function POST(request: NextRequest) {
 
   if (uniError) {
     console.error("[PayTech IPN] Échec mise à jour université", refCommand, uniError);
+    Sentry.captureMessage("PayTech : paiement reçu mais plan non activé", {
+      level: "error",
+      tags: { area: "payment" },
+      extra: { refCommand, error: uniError.message },
+    });
     // Remettre la commande en attente pour que le prochain IPN réessaie
     await supabaseAdmin
       .from("payment_orders")

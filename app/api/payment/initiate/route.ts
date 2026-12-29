@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { getCurrentUser } from "@/lib/auth";
 import { initiatePayment, generateRef, PLAN_PRICES, type PlanId } from "@/lib/paytech";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -42,6 +43,7 @@ export async function POST(request: NextRequest) {
   // n'envoie pas l'utilisateur payer.
   if (orderError) {
     console.error("[PayTech] Échec création commande", orderError);
+    Sentry.captureMessage("PayTech : commande non créée", { level: "error", tags: { area: "payment" }, extra: { error: orderError.message } });
     return NextResponse.json({ error: "Impossible de créer la commande." }, { status: 500 });
   }
 
@@ -53,6 +55,7 @@ export async function POST(request: NextRequest) {
   });
 
   if (!result.success) {
+    Sentry.captureMessage(`PayTech : initialisation refusée — ${result.error}`, { level: "error", tags: { area: "payment" } });
     return NextResponse.json({ error: result.error }, { status: 502 });
   }
 

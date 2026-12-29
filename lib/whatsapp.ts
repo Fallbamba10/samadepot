@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { getPlanLimits } from "@/lib/plans";
 import type { createSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -95,12 +96,17 @@ async function sendTemplate(opts: {
     if (!res.ok) {
       const error = json?.error?.message ?? `HTTP ${res.status}`;
       console.error(`[WhatsApp] ${opts.template} → échec :`, error);
+      Sentry.captureMessage(`WhatsApp ${opts.template} : ${error}`, {
+        level: "error",
+        tags: { area: "whatsapp", template: opts.template, status: String(res.status) },
+      });
       return { ok: false, error };
     }
     return { ok: true, messageId: json?.messages?.[0]?.id };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
     console.error(`[WhatsApp] ${opts.template} → erreur réseau :`, error);
+    Sentry.captureException(err, { tags: { area: "whatsapp", template: opts.template } });
     return { ok: false, error };
   }
 }

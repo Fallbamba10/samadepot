@@ -203,6 +203,24 @@ export default async function SuperAdminPage() {
           fix: "Générer avec `openssl rand -hex 32` et ajouter dans Vercel"
         },
         {
+          label: "Suivi des erreurs (Sentry)",
+          ok: Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN),
+          detail: process.env.NEXT_PUBLIC_SENTRY_DSN
+            ? process.env.SENTRY_AUTH_TOKEN
+              ? "Sentry actif, source maps envoyées"
+              : "Sentry actif — sans SENTRY_AUTH_TOKEN, les erreurs montrent le code minifié"
+            : "NEXT_PUBLIC_SENTRY_DSN manquant — les erreurs ne sont pas remontées",
+          fix: "Créer un projet Next.js sur sentry.io et ajouter NEXT_PUBLIC_SENTRY_DSN (+ SENTRY_AUTH_TOKEN, SENTRY_ORG, SENTRY_PROJECT)"
+        },
+        {
+          label: "WhatsApp (WHATSAPP_PHONE_ID / WHATSAPP_TOKEN)",
+          ok: Boolean(process.env.WHATSAPP_PHONE_ID && process.env.WHATSAPP_TOKEN),
+          detail: process.env.WHATSAPP_PHONE_ID && process.env.WHATSAPP_TOKEN
+            ? "WhatsApp configuré — notifications envoyées aux étudiants qui l'ont activé (plans Basic/Premium)"
+            : "WhatsApp non configuré — aucune notification WhatsApp",
+          fix: "Suivre docs/WHATSAPP.md puis ajouter les deux variables dans Vercel"
+        },
+        {
           label: "URL du site (NEXT_PUBLIC_SITE_URL)",
           ok: Boolean(process.env.NEXT_PUBLIC_SITE_URL),
           detail: process.env.NEXT_PUBLIC_SITE_URL

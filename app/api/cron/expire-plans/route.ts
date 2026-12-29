@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { createSupabaseAdminClient, hasSupabaseAdminConfig } from "@/lib/supabase-admin";
 
 // Appelé par Vercel Cron chaque jour à 1h du matin
 // Rétrograde les universités dont le plan payant a expiré vers le plan gratuit
-export async function GET(request: Request) {
+// Surveillé par Sentry (Crons) : alerte si le job échoue ou ne tourne pas à l'heure prévue
+export function GET(request: Request) {
+  return Sentry.withMonitor("expire-plans", () => runCron(request), {
+    schedule: { type: "crontab", value: "0 1 * * *" },
+    timezone: "UTC",
+  });
+}
+
+async function runCron(request: Request) {
   const authHeader = request.headers.get("authorization");
   if (
     process.env.CRON_SECRET &&
@@ -29,6 +38,7 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error("Cron expire-plans error:", error.message);
+    Sentry.captureMessage(`Cron expire-plans : ${error.message}`, { level: "error", tags: { area: "cron", cron: "expire-plans" } });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
@@ -45,6 +55,7 @@ export async function GET(request: Request) {
 
   if (updateError) {
     console.error("Cron expire-plans update error:", updateError.message);
+    Sentry.captureMessage(`Cron expire-plans : ${updateError.message}`, { level: "error", tags: { area: "cron", cron: "expire-plans" } });
     return NextResponse.json({ error: updateError.message }, { status: 500 });
   }
 
