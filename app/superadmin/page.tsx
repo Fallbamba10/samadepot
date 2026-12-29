@@ -15,6 +15,9 @@ import { SchoolRequestsSection } from "./school-requests-section";
 import { SystemHealth } from "./system-health";
 import { UniversitiesList } from "./universities-list";
 
+// Données sensibles de toutes les universités : toujours rendue à la demande, jamais au build
+export const dynamic = "force-dynamic";
+
 type UniversityRow = {
   id: string;
   name: string;

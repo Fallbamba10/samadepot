@@ -16,6 +16,8 @@ import type { Notification, NotificationType } from "@/types";
 import { NotificationsClient } from "./notifications-client";
 
 export const metadata = { title: "Notifications — SamaDepot" };
+// Page propre à chaque utilisateur : rendue à chaque requête, jamais générée au build
+export const dynamic = "force-dynamic";
 
 export default async function NotificationsPage() {
   const notifications = await getNotifications();

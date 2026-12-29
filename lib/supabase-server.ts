@@ -9,11 +9,13 @@ type CookieToSet = {
 };
 
 export async function createSupabaseServerClient() {
+  // Lire les cookies en premier : la page devient dynamique (rendue à chaque requête).
+  // Sinon, sans variables Supabase (CI), Next.js tenterait de la générer au build et planterait.
+  const cookieStore = await cookies();
+
   if (!hasSupabaseConfig()) {
     throw new Error("Supabase is not configured. Add .env.local first.");
   }
-
-  const cookieStore = await cookies();
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
