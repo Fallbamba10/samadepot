@@ -19,9 +19,14 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
 SUPABASE_STORAGE_BUCKET=submissions
 NEXT_PUBLIC_SITE_URL=
+CRON_SECRET=
 ```
 
 Les variables `SUPABASE_SERVICE_ROLE_KEY` ne doivent jamais etre exposees cote client.
+
+`CRON_SECRET` est obligatoire. Vercel l'envoie automatiquement aux taches planifiees de `vercel.json` (en-tete `Authorization: Bearer ...`). Sans lui, les routes `/api/cron/*` repondent 503 et ni les rappels de deadline ni l'expiration des plans ne tournent. Generer une valeur avec `openssl rand -hex 32`.
+
+Les autres variables (PayTech, Resend, WhatsApp, Sentry) sont listees dans `.env.example`.
 
 ## 3. Verification locale
 

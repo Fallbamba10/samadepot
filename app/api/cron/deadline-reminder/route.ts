@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
+import { verifyCronRequest } from "@/lib/cron-auth";
 import { createSupabaseAdminClient, hasSupabaseAdminConfig } from "@/lib/supabase-admin";
 import { getSiteUrl } from "@/lib/env";
 import { getPlanLimits } from "@/lib/plans";
@@ -10,6 +11,10 @@ import { firstNameOf, hasWhatsAppConfig, normalizePhone, sendDeadlineReminderWha
 // pour les espaces dont la deadline est dans les prochaines 24h.
 // Surveillé par Sentry (Crons) : alerte si le job échoue ou ne tourne pas à l'heure prévue
 export function GET(request: Request) {
+  // Refus avant le suivi Sentry : un appel non autorisé ne compte pas comme une exécution
+  const denied = verifyCronRequest(request, "deadline-reminder");
+  if (denied) return denied;
+
   return Sentry.withMonitor("deadline-reminder", () => runCron(request), {
     schedule: { type: "crontab", value: "0 8 * * *" },
     timezone: "UTC",
@@ -17,15 +22,6 @@ export function GET(request: Request) {
 }
 
 async function runCron(request: Request) {
-  // Vérifier le secret cron pour éviter les appels non autorisés
-  const authHeader = request.headers.get("authorization");
-  if (
-    process.env.CRON_SECRET &&
-    authHeader !== `Bearer ${process.env.CRON_SECRET}`
-  ) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   if (!hasSupabaseAdminConfig()) {
     return NextResponse.json({ error: "Admin non configuré" }, { status: 500 });
   }

@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
+import { verifyCronRequest } from "@/lib/cron-auth";
 import { createSupabaseAdminClient, hasSupabaseAdminConfig } from "@/lib/supabase-admin";
 
 // Appelé par Vercel Cron chaque jour à 1h du matin
 // Rétrograde les universités dont le plan payant a expiré vers le plan gratuit
 // Surveillé par Sentry (Crons) : alerte si le job échoue ou ne tourne pas à l'heure prévue
 export function GET(request: Request) {
+  // Refus avant le suivi Sentry : un appel non autorisé ne compte pas comme une exécution
+  const denied = verifyCronRequest(request, "expire-plans");
+  if (denied) return denied;
+
   return Sentry.withMonitor("expire-plans", () => runCron(request), {
     schedule: { type: "crontab", value: "0 1 * * *" },
     timezone: "UTC",
@@ -13,14 +18,6 @@ export function GET(request: Request) {
 }
 
 async function runCron(request: Request) {
-  const authHeader = request.headers.get("authorization");
-  if (
-    process.env.CRON_SECRET &&
-    authHeader !== `Bearer ${process.env.CRON_SECRET}`
-  ) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   if (!hasSupabaseAdminConfig()) {
     return NextResponse.json({ error: "Admin non configuré" }, { status: 500 });
   }

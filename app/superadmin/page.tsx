@@ -198,8 +198,8 @@ export default async function SuperAdminPage() {
           label: "Cron secret (CRON_SECRET)",
           ok: Boolean(process.env.CRON_SECRET),
           detail: process.env.CRON_SECRET
-            ? "CRON_SECRET configuré — rappels deadline sécurisés"
-            : "CRON_SECRET manquant — route /api/cron/deadline-reminder accessible sans auth",
+            ? "CRON_SECRET configuré — tâches automatiques sécurisées"
+            : "CRON_SECRET manquant — les tâches automatiques (rappels, expiration des plans) ne s'exécutent pas",
           fix: "Générer avec `openssl rand -hex 32` et ajouter dans Vercel"
         },
         {
