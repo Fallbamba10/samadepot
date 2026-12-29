@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { getAcademicOptions, getSpaceTracking, getSpaces, getSubmissions } from "@/lib/data";
+import { getAcademicOptions, getSpaces, getSubmissions } from "@/lib/data";
 import { CreateSpaceWizard } from "./create-space-wizard";
 import { ReviewForm } from "./review-form";
 import { InviteClassButton } from "@/components/invite-class-button";

@@ -6,7 +6,6 @@ import {
   AlertCircle,
   BookOpen,
   CheckCircle2,
-  ChevronDown,
   GraduationCap,
   Hash,
   Layers,

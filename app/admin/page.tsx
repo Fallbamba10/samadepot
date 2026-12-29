@@ -4,7 +4,6 @@ import {
   Activity,
   Building2,
   GraduationCap,
-  Settings,
   Shield,
   Users
 } from "lucide-react";

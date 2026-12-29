@@ -1,18 +1,5 @@
-import Link from "next/link";
-import {
-  Bell,
-  BellRing,
-  CheckCheck,
-  Clock,
-  FileCheck2,
-  GraduationCap,
-  RotateCcw,
-  X
-} from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { getNotifications } from "@/lib/data";
-import { cn } from "@/lib/utils";
-import type { Notification, NotificationType } from "@/types";
 import { NotificationsClient } from "./notifications-client";
 
 export const metadata = { title: "Notifications — SamaDepot" };

@@ -813,8 +813,8 @@ function mapSubmission(submission: any): Submission {
     submittedAt: formatDate(submission.submitted_at) ?? "",
     deadline: formatDate(submission.deadline),
     status: submission.status,
-    grade: submission.grade
-      ? `${submission.grade}/${submission.grade_max}`
+    grade: submission.grade != null
+      ? `${submission.grade}/${submission.grade_max ?? 20}`
       : undefined,
     sizeMb: Number(submission.file_size_mb),
     hash: submission.file_hash,

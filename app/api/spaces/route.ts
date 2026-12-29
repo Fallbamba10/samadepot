@@ -197,7 +197,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error && error.message.includes("subject_id")) {
-    const { subject_id, ...fallbackPayload } = insertPayload;
+    const { subject_id: _subjectId, ...fallbackPayload } = insertPayload;
     const retry = await supabase
       .from("submission_spaces")
       .insert(fallbackPayload)

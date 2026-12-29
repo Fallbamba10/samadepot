@@ -47,8 +47,10 @@ export function ReviewForm({
   currentComment?: string;
 }) {
   const router = useRouter();
-  const [decision, setDecision] = useState<Decision>("validate");
-  const [grade, setGrade] = useState<string>("");
+  // Note existante (« 14/20 ») : on repart dessus pour ne pas l'écraser par erreur.
+  const existingGrade = currentGrade?.split("/")[0]?.trim() ?? "";
+  const [decision, setDecision] = useState<Decision>(existingGrade ? "grade" : "validate");
+  const [grade, setGrade] = useState<string>(existingGrade);
   const [comment, setComment] = useState(currentComment ?? "");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -15,13 +15,13 @@ export function GET(request: Request) {
   const denied = verifyCronRequest(request, "deadline-reminder");
   if (denied) return denied;
 
-  return Sentry.withMonitor("deadline-reminder", () => runCron(request), {
+  return Sentry.withMonitor("deadline-reminder", () => runCron(), {
     schedule: { type: "crontab", value: "0 8 * * *" },
     timezone: "UTC",
   });
 }
 
-async function runCron(request: Request) {
+async function runCron() {
   if (!hasSupabaseAdminConfig()) {
     return NextResponse.json({ error: "Admin non configuré" }, { status: 500 });
   }

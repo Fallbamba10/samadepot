@@ -199,7 +199,6 @@ function Step2({
   setState: React.Dispatch<React.SetStateAction<FormState>>;
   classes: AcademicClass[];
 }) {
-  const grouped = useMemo(() => groupClassesByDeptAndLevel(classes), [classes]);
   const totalExpected = useMemo(
     () => classes.filter(c => state.classIds.includes(c.id)).reduce((sum, c) => sum + (c.capacity ?? 0), 0),
     [classes, state.classIds]

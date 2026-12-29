@@ -12,13 +12,13 @@ export function GET(request: Request) {
   const denied = verifyCronRequest(request, "plan-expiry-warning");
   if (denied) return denied;
 
-  return Sentry.withMonitor("plan-expiry-warning", () => runCron(request), {
+  return Sentry.withMonitor("plan-expiry-warning", () => runCron(), {
     schedule: { type: "crontab", value: "0 9 * * *" },
     timezone: "UTC",
   });
 }
 
-async function runCron(request: Request) {
+async function runCron() {
   if (!hasSupabaseAdminConfig()) {
     return NextResponse.json({ error: "Admin non configuré" }, { status: 500 });
   }

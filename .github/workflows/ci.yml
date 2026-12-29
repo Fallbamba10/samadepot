@@ -1,7 +1,7 @@
 name: CI
 
 # Vérifie chaque push et chaque pull request avant que Vercel ne déploie :
-# types TypeScript, tests, puis build de production.
+# ESLint, types TypeScript, tests, puis build de production.
 on:
   push:
     branches: [main]
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Typecheck, tests et build
+    name: Lint, typecheck, tests et build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -28,6 +28,9 @@ jobs:
 
       - name: Installer les dépendances
         run: npm ci
+
+      - name: Vérifier le code (ESLint)
+        run: npm run lint
 
       - name: Vérifier les types
         run: npm run typecheck

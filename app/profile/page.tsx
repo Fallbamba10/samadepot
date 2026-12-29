@@ -12,14 +12,16 @@ export default async function ProfilePage() {
 
   // Pré-remplir le téléphone et le choix WhatsApp (sinon un enregistrement effaçait le numéro)
   const supabase = await createSupabaseServerClient();
-  let { data: profile, error } = await supabase
+  const full = await supabase
     .from("users")
     .select("phone,whatsapp_opt_in")
     .eq("id", user.id)
     .maybeSingle();
-  if (error) {
+  let profile: { phone: string | null; whatsapp_opt_in?: boolean | null } | null = full.data;
+  if (full.error) {
     // Migration whatsapp_notifications.sql pas encore exécutée : on lit au moins le téléphone
-    ({ data: profile } = await supabase.from("users").select("phone").eq("id", user.id).maybeSingle() as any);
+    const fallback = await supabase.from("users").select("phone").eq("id", user.id).maybeSingle();
+    profile = fallback.data;
   }
 
   const whatsappAvailable =

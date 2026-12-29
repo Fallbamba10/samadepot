@@ -11,13 +11,13 @@ export function GET(request: Request) {
   const denied = verifyCronRequest(request, "expire-plans");
   if (denied) return denied;
 
-  return Sentry.withMonitor("expire-plans", () => runCron(request), {
+  return Sentry.withMonitor("expire-plans", () => runCron(), {
     schedule: { type: "crontab", value: "0 1 * * *" },
     timezone: "UTC",
   });
 }
 
-async function runCron(request: Request) {
+async function runCron() {
   if (!hasSupabaseAdminConfig()) {
     return NextResponse.json({ error: "Admin non configuré" }, { status: 500 });
   }

@@ -14,7 +14,6 @@ import {
   Upload,
   Users,
   X,
-  Smartphone,
   BarChart3,
   FileSpreadsheet,
   TrendingUp,
