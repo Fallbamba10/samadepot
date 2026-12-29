@@ -38,7 +38,7 @@ export default async function ProfilePage() {
       <ProfileClient
         user={user}
         initialPhone={profile?.phone ?? ""}
-        initialWhatsAppOptIn={Boolean((profile as any)?.whatsapp_opt_in)}
+        initialWhatsAppOptIn={Boolean(profile?.whatsapp_opt_in)}
         whatsappAvailable={whatsappAvailable}
       />
     </AppShell>

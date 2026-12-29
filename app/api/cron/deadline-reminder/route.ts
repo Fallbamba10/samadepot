@@ -55,7 +55,19 @@ async function runCron() {
     return NextResponse.json({ sent: 0, message: "Aucun espace en deadline prochaine" });
   }
 
-  const spaceIds = spaces.map((s: any) => s.id);
+  type One<T> = T | T[] | null;
+  type SpaceRow = {
+    id: string;
+    title: string;
+    type: string;
+    deadline: string;
+    teacher_id: string;
+    university_id: string;
+    universities: One<{ name: string; plan: string | null }>;
+    users: One<{ full_name: string }>;
+  };
+  const spaceRows = spaces as SpaceRow[];
+  const spaceIds = spaceRows.map((s) => s.id);
 
   // Pour chaque espace, récupérer les étudiants des classes associées
   const [classLinksResult, submissionsResult] = await Promise.all([
@@ -131,7 +143,7 @@ async function runCron() {
   let totalSent = 0;
   let totalWhatsApp = 0;
 
-  for (const space of spaces as any[]) {
+  for (const space of spaceRows) {
     const classIds = classIdsBySpace.get(space.id) ?? [];
     if (classIds.length === 0) continue;
 

@@ -13,6 +13,7 @@ import {
   X
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { Route } from "next";
 import type { Notification, NotificationType } from "@/types";
 
 function relativeTime(iso: string) {
@@ -132,7 +133,7 @@ export function NotificationsClient({ initialNotifications }: { initialNotificat
                   return (
                     <Link
                       key={n.id}
-                      href={(n.link ?? "/notifications") as any}
+                      href={(n.link ?? "/notifications") as Route}
                       onClick={() => { if (!n.isRead) markRead(n.id); }}
                       className={cn(
                         "flex gap-4 px-5 py-4 transition hover:bg-slate-50",

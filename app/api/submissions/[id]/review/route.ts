@@ -118,9 +118,9 @@ export async function POST(
       .single();
     {
       if (!sub) return;
-      const spaceTitle = Array.isArray(sub.submission_spaces)
-        ? (sub.submission_spaces[0] as any)?.title
-        : (sub.submission_spaces as any)?.title ?? "Dépôt";
+      type SpaceTitle = { title: string };
+      const spaces = sub.submission_spaces as SpaceTitle | SpaceTitle[] | null;
+      const spaceTitle = (Array.isArray(spaces) ? spaces[0] : spaces)?.title ?? "Dépôt";
 
       const notifTypeMap: Record<string, string> = {
         validate: "submission_validated",
@@ -150,7 +150,17 @@ export async function POST(
         body: notifBodyMap[parsed.data.decision],
         link: `/submissions/${id}`,
         is_read: false,
-      }).then(() => null, () => null);
+      }).then(
+        ({ error }) => {
+          if (error) {
+            Sentry.captureMessage("Notification in-app non enregistrée (évaluation)", {
+              level: "error",
+              extra: { code: error.code, message: error.message },
+            });
+          }
+        },
+        () => null
+      );
 
       // Email
       const { data: student } = await supabaseAdmin

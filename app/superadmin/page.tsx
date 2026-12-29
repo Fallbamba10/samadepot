@@ -13,6 +13,7 @@ import { redirect } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { SchoolRequestsSection } from "./school-requests-section";
 import { SystemHealth } from "./system-health";
+import { fetchAllIn } from "@/lib/fetch-all";
 import { UniversitiesList } from "./universities-list";
 
 // Données sensibles de toutes les universités : toujours rendue à la demande, jamais au build
@@ -70,7 +71,19 @@ export default async function SuperAdminPage() {
       console.error("school_registration_requests query error:", reqError.message);
     }
 
-    schoolRequests = (reqData ?? []).map((r: any) => ({
+    type RequestRow = {
+      id: string;
+      university_name: string;
+      email_domain: string;
+      contact_name: string;
+      contact_email: string;
+      phone: string | null;
+      students_count: string | null;
+      status: string;
+      created_at: string;
+      reject_reason: string | null;
+    };
+    schoolRequests = ((reqData ?? []) as RequestRow[]).map((r) => ({
       id: r.id,
       universityName: r.university_name,
       emailDomain: r.email_domain,
@@ -83,31 +96,39 @@ export default async function SuperAdminPage() {
       rejectReason: r.reject_reason ?? null
     }));
 
-    const { data: unis } = await supabaseAdmin
+    type UniRow = {
+      id: string;
+      name: string;
+      slug: string;
+      plan: string;
+      is_active: boolean;
+      used_storage_mb: number | string | null;
+      created_at: string;
+    };
+    const { data: uniData } = await supabaseAdmin
       .from("universities")
       .select("id,name,slug,plan,is_active,used_storage_mb,created_at")
       .order("created_at", { ascending: false });
+    const unis = (uniData ?? []) as UniRow[];
 
-    if (unis && unis.length > 0) {
-      const uniIds = unis.map((u: any) => u.id);
+    if (unis.length > 0) {
+      const uniIds = unis.map((u) => u.id);
 
-      const [usersResult, spacesResult, submissionsResult] = await Promise.all([
-        supabaseAdmin
-          .from("users")
-          .select("university_id,role")
-          .in("university_id", uniIds),
-        supabaseAdmin
-          .from("submission_spaces")
-          .select("university_id")
-          .in("university_id", uniIds),
-        supabaseAdmin
-          .from("submissions")
-          .select("university_id")
-          .in("university_id", uniIds)
+      // Lecture paginée : au-delà de 1 000 lignes, Supabase tronque les résultats
+      const [usersRows, spacesRows, submissionsRows] = await Promise.all([
+        fetchAllIn<{ university_id: string; role: string }>(uniIds, (ids, from, to) =>
+          supabaseAdmin.from("users").select("university_id,role").in("university_id", ids).range(from, to)
+        ),
+        fetchAllIn<{ university_id: string }>(uniIds, (ids, from, to) =>
+          supabaseAdmin.from("submission_spaces").select("university_id").in("university_id", ids).range(from, to)
+        ),
+        fetchAllIn<{ university_id: string }>(uniIds, (ids, from, to) =>
+          supabaseAdmin.from("submissions").select("university_id").in("university_id", ids).range(from, to)
+        )
       ]);
 
       const usersByUni = new Map<string, { total: number; students: number; teachers: number }>();
-      for (const u of usersResult.data ?? []) {
+      for (const u of usersRows) {
         const cur = usersByUni.get(u.university_id) ?? { total: 0, students: 0, teachers: 0 };
         cur.total++;
         if (u.role === "student") cur.students++;
@@ -116,17 +137,18 @@ export default async function SuperAdminPage() {
       }
 
       const spacesByUni = new Map<string, number>();
-      for (const s of spacesResult.data ?? []) {
+      for (const s of spacesRows) {
         spacesByUni.set(s.university_id, (spacesByUni.get(s.university_id) ?? 0) + 1);
       }
 
       const subsByUni = new Map<string, number>();
-      for (const s of submissionsResult.data ?? []) {
+      for (const s of submissionsRows) {
         subsByUni.set(s.university_id, (subsByUni.get(s.university_id) ?? 0) + 1);
       }
 
-      universities = unis.map((u: any) => ({
+      universities = unis.map((u) => ({
         ...u,
+        used_storage_mb: Number(u.used_storage_mb ?? 0),
         totalUsers: usersByUni.get(u.id)?.total ?? 0,
         totalStudents: usersByUni.get(u.id)?.students ?? 0,
         totalTeachers: usersByUni.get(u.id)?.teachers ?? 0,
@@ -136,9 +158,9 @@ export default async function SuperAdminPage() {
 
       globalStats = {
         totalUniversities: unis.length,
-        totalUsers: (usersResult.data ?? []).length,
-        totalSubmissions: (submissionsResult.data ?? []).length,
-        totalStorageMb: unis.reduce((sum: number, u: any) => sum + Number(u.used_storage_mb ?? 0), 0)
+        totalUsers: usersRows.length,
+        totalSubmissions: submissionsRows.length,
+        totalStorageMb: unis.reduce((sum, u) => sum + Number(u.used_storage_mb ?? 0), 0)
       };
     }
   }

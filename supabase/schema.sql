@@ -274,22 +274,20 @@ CREATE TABLE notifications (
   university_id UUID                 NOT NULL REFERENCES universities(id) ON DELETE CASCADE,
   submission_id UUID                 REFERENCES submissions(id) ON DELETE SET NULL,
   type          notification_type    NOT NULL,
-  channel       notification_channel NOT NULL,
-  content       TEXT                 NOT NULL,
-  metadata      JSONB,                          -- Données supplémentaires (ex: nom fichier, note)
-  is_sent       BOOLEAN NOT NULL DEFAULT FALSE,
-  sent_at       TIMESTAMPTZ,
-  read_at       TIMESTAMPTZ,
-  error_message TEXT,                           -- Si envoi échoué
+  channel       notification_channel DEFAULT 'in_app',
+  title         TEXT                 NOT NULL,
+  body          TEXT                 NOT NULL DEFAULT '',
+  link          TEXT,                           -- Page à ouvrir (ex: /submissions/<id>)
+  meta          JSONB,                          -- Données supplémentaires (ex: nom fichier, note)
+  is_read       BOOLEAN NOT NULL DEFAULT FALSE,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_notifs_user       ON notifications(user_id);
-CREATE INDEX idx_notifs_university ON notifications(university_id);
-CREATE INDEX idx_notifs_sent       ON notifications(is_sent, created_at);
-CREATE INDEX idx_notifs_read       ON notifications(read_at) WHERE read_at IS NULL;
+CREATE INDEX idx_notifs_user_created ON notifications(user_id, created_at DESC);
+CREATE INDEX idx_notifs_university   ON notifications(university_id);
+CREATE INDEX idx_notifs_unread       ON notifications(user_id) WHERE is_read = FALSE;
 
-COMMENT ON TABLE notifications IS 'Historique de toutes les notifications (WhatsApp, email, in-app)';
+COMMENT ON TABLE notifications IS 'Notifications in-app (cloche et page Notifications)';
 
 -- ============================================================
 -- 9. TABLE AUDIT_LOGS (traçabilité complète)

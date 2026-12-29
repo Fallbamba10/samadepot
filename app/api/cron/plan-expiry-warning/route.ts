@@ -52,7 +52,8 @@ async function runCron() {
   }
 
   // Récupérer les admins de chaque université
-  const uniIds = expiring.map((u: any) => u.id);
+  const unis = expiring as { id: string; name: string; plan: string; plan_expires_at: string }[];
+  const uniIds = unis.map((u) => u.id);
   const { data: admins } = await supabaseAdmin
     .from("users")
     .select("id, email, full_name, university_id")
@@ -67,7 +68,7 @@ async function runCron() {
 
   let totalSent = 0;
 
-  for (const uni of expiring as any[]) {
+  for (const uni of unis) {
     const uniAdmins = adminsByUni.get(uni.id) ?? [];
     if (uniAdmins.length === 0) continue;
 

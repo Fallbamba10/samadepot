@@ -2,7 +2,10 @@
 
 ## 1. Supabase
 
-- Executer `supabase/schema.sql` dans le SQL editor.
+- Executer `supabase/schema.sql` dans le SQL editor (nouvelle base).
+- Base existante : executer les scripts de `supabase/migrations/` qui ne l'ont pas encore ete.
+  Ils sont idempotents (relancables sans risque). Le plus recent :
+  `notifications_in_app.sql` (notifications de la cloche : title, body, link, is_read).
 - Creer le bucket Storage prive `submissions`.
 - Verifier que le premier compte admin existe dans `auth.users` et `public.users`.
 - Activer les domaines de redirection Auth necessaires :

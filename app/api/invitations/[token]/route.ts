@@ -97,8 +97,10 @@ export async function POST(
   }
 
   // Validation du domaine email si l'université en a un configuré
-  const uni = Array.isArray(invitation.universities) ? invitation.universities[0] : invitation.universities;
-  const emailDomain = (uni as any)?.email_domain as string | null | undefined;
+  type UniRow = { email_domain: string | null };
+  const unis = invitation.universities as UniRow | UniRow[] | null;
+  const uni = Array.isArray(unis) ? unis[0] : unis;
+  const emailDomain = uni?.email_domain;
   if (emailDomain) {
     const suffix = emailDomain.startsWith("@") ? emailDomain : `@${emailDomain}`;
     if (!email.endsWith(suffix)) {

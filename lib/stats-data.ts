@@ -1,36 +1,23 @@
 import type { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { computeStats, type StatsInput } from "@/lib/stats";
+import { fetchAll, fetchAllIn } from "@/lib/fetch-all";
 
 type SupabaseAdmin = ReturnType<typeof createSupabaseAdminClient>;
 
-const PAGE = 1000; // limite de lignes par requête de Supabase (PostgREST)
-const ID_CHUNK = 150; // identifiants par filtre .in() (longueur d'URL)
-
-const chunks = <T,>(list: T[], size: number) =>
-  Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
-
-/** Lit toutes les lignes d'une requête, page par page (sinon Supabase s'arrête à 1 000) */
-async function fetchAll<T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
-  const rows: T[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await build(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
-    rows.push(...(data ?? []));
-    if (!data || data.length < PAGE) return rows;
-  }
-}
-
-/** Même chose pour un filtre sur une longue liste d'identifiants */
-async function fetchAllIn<T>(
-  ids: string[],
-  build: (chunk: string[], from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
-) {
-  const rows: T[] = [];
-  for (const chunk of chunks([...new Set(ids)], ID_CHUNK)) {
-    rows.push(...(await fetchAll<T>((from, to) => build(chunk, from, to))));
-  }
-  return rows;
-}
+type SpaceRow = { id: string; title: string; type: string; deadline: string; teacher_id: string };
+type LinkRow = { space_id: string; class_id: string };
+type NameRow = { id: string; full_name: string };
+type SubmissionRow = {
+  id: string;
+  space_id: string;
+  student_id: string;
+  submitted_at: string;
+  is_late: boolean;
+  version: number;
+};
+type ClassRow = { id: string; name: string };
+type MembershipRow = { class_id: string; student_id: string };
+type ReviewRow = { submission_id: string; grade: number | null; reviewed_at: string };
 
 /**
  * Statistiques d'un professeur (ses espaces) ou d'une université entière (admin).
@@ -41,7 +28,7 @@ export async function loadStats(
   scope: { teacherId: string } | { universityId: string },
   now = new Date()
 ) {
-  const spacesRows = await fetchAll<any>((from, to) => {
+  const spacesRows = await fetchAll<SpaceRow>((from, to) => {
     const q = supabaseAdmin.from("submission_spaces").select("id,title,type,deadline,teacher_id");
     return ("teacherId" in scope ? q.eq("teacher_id", scope.teacherId) : q.eq("university_id", scope.universityId))
       .order("deadline", { ascending: false })
@@ -52,13 +39,13 @@ export async function loadStats(
     return computeStats({ spaces: [], submissions: [], reviews: [], classes: [], memberships: [], now });
   }
 
-  const teacherIds = [...new Set(spacesRows.map((s) => s.teacher_id).filter(Boolean))];
+  const teacherIds = [...new Set(spacesRows.map((s) => s.teacher_id))];
   const [links, teachers, submissionsRows] = await Promise.all([
-    fetchAllIn<any>(spaceIds, (ids, from, to) =>
+    fetchAllIn<LinkRow>(spaceIds, (ids, from, to) =>
       supabaseAdmin.from("submission_space_classes").select("space_id,class_id").in("space_id", ids).range(from, to)),
-    fetchAllIn<any>(teacherIds, (ids, from, to) =>
+    fetchAllIn<NameRow>(teacherIds, (ids, from, to) =>
       supabaseAdmin.from("users").select("id,full_name").in("id", ids).range(from, to)),
-    fetchAllIn<any>(spaceIds, (ids, from, to) =>
+    fetchAllIn<SubmissionRow>(spaceIds, (ids, from, to) =>
       supabaseAdmin
         .from("submissions")
         .select("id,space_id,student_id,submitted_at,is_late,version")
@@ -68,11 +55,11 @@ export async function loadStats(
 
   const classIds = [...new Set(links.map((l) => l.class_id))];
   const [classesRows, memberships, reviewsRows] = await Promise.all([
-    fetchAllIn<any>(classIds, (ids, from, to) =>
+    fetchAllIn<ClassRow>(classIds, (ids, from, to) =>
       supabaseAdmin.from("academic_classes").select("id,name").in("id", ids).range(from, to)),
-    fetchAllIn<any>(classIds, (ids, from, to) =>
+    fetchAllIn<MembershipRow>(classIds, (ids, from, to) =>
       supabaseAdmin.from("class_students").select("class_id,student_id").in("class_id", ids).range(from, to)),
-    fetchAllIn<any>(submissionsRows.map((s) => s.id), (ids, from, to) =>
+    fetchAllIn<ReviewRow>(submissionsRows.map((s) => s.id), (ids, from, to) =>
       supabaseAdmin.from("reviews").select("submission_id,grade,reviewed_at").in("submission_id", ids).range(from, to)),
   ]);
 

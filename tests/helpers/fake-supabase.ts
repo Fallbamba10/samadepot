@@ -1,5 +1,6 @@
 // Faux client Supabase en mémoire pour les tests : couvre les appels utilisés par le code
-// (select / insert / update, eq / in / gt / lte, single / maybeSingle, count + head).
+// (select / insert / update, eq / in / gt / lte, limit / range, single / maybeSingle, count + head).
+// Comme le vrai Supabase, une réponse ne dépasse jamais 1 000 lignes.
 // Aucune requête réseau, aucune vraie base.
 
 type Row = Record<string, any>;
@@ -15,6 +16,7 @@ class Query implements PromiseLike<{ data: any; error: any; count?: number | nul
   private headOnly = false;
   private mode: "many" | "single" | "maybeSingle" = "many";
   private window: [number, number] | null = null;
+  private maxRows: number | null = null;
 
   constructor(private db: FakeSupabase, private table: string) {}
 
@@ -56,7 +58,8 @@ class Query implements PromiseLike<{ data: any; error: any; count?: number | nul
   order() {
     return this;
   }
-  limit() {
+  limit(n: number) {
+    this.maxRows = n;
     return this;
   }
   range(from: number, to: number) {
@@ -94,7 +97,10 @@ class Query implements PromiseLike<{ data: any; error: any; count?: number | nul
     if (this.countMode) {
       return { data: this.headOnly ? null : matched, error: null, count: matched.length };
     }
-    const page = this.window ? matched.slice(this.window[0], this.window[1] + 1) : matched;
+    let page = this.window ? matched.slice(this.window[0], this.window[1] + 1) : matched;
+    if (this.maxRows !== null) page = page.slice(0, this.maxRows);
+    // Comme PostgREST : jamais plus de 1 000 lignes par réponse
+    page = page.slice(0, FakeSupabase.MAX_ROWS);
     return this.shape(page.map((r) => ({ ...r })));
   }
 
@@ -119,6 +125,7 @@ class Query implements PromiseLike<{ data: any; error: any; count?: number | nul
 }
 
 export class FakeSupabase {
+  static MAX_ROWS = 1000;
   /** Historique des requêtes, pour vérifier ce qui a été écrit */
   calls: { table: string; op: string; values: unknown }[] = [];
   /** Forcer une erreur : failures["universities.update"] = "message" */

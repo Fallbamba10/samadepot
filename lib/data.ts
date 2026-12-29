@@ -15,8 +15,71 @@ import type {
   Stat,
   Submission,
   SubmissionSpace,
-  SpaceTracking
+  SpaceTracking,
+  SubmissionStatus,
+  UserRole
 } from "@/types";
+import * as Sentry from "@sentry/nextjs";
+import { fetchAllIn } from "@/lib/fetch-all";
+
+// ─── Formes des lignes lues dans Supabase ───────────────────────────────────
+// Le client Supabase n'est pas typé (pas de types générés) : ces formes
+// documentent les colonnes lues et font échouer le typecheck en cas de faute.
+
+type Embedded<T> = T | T[] | null;
+/** Relation embarquée PostgREST : objet ou tableau selon la cardinalité */
+const one = <T,>(value: Embedded<T> | undefined): T | null =>
+  Array.isArray(value) ? value[0] ?? null : value ?? null;
+const rows = <T,>(data: unknown): T[] => (data ?? []) as T[];
+
+type NameRow = { id: string; name: string };
+type PersonRow = { id: string; full_name: string };
+type ClassLabel = { id?: string; name: string | null; code: string };
+type ClassLinkRow = { space_id: string; class_id: string; academic_classes: Embedded<ClassLabel> };
+type UserRow = {
+  id: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  university_id: string;
+  phone: string | null;
+  student_number: string | null;
+  department_code: string | null;
+  level: string | null;
+  is_active: boolean;
+  created_at: string;
+};
+type AcademicClassRow = {
+  id: string;
+  name: string;
+  code: string;
+  level: string;
+  academic_year: string;
+  departments?: Embedded<{ name: string }>; // absent dans la requête de repli
+};
+type SubjectRow = { id: string; name: string; code: string; departments?: Embedded<{ name: string }> };
+type SubmissionViewRow = {
+  id: string;
+  space_id: string | null;
+  student_name: string | null;
+  student_email: string | null;
+  student_number: string | null;
+  file_name: string;
+  space_title: string;
+  space_type: string | null;
+  submitted_at: string;
+  deadline: string | null;
+  status: SubmissionStatus;
+  grade: number | null;
+  grade_max: number | null;
+  file_size_mb: number | string;
+  file_hash: string;
+  student_comment: string | null;
+  review_comment: string | null;
+  reviewed_at: string | null;
+  version: number | null;
+  is_late: boolean | null;
+};
 
 // ─── Stats dashboard ────────────────────────────────────────────────────────
 
@@ -111,24 +174,26 @@ export async function getSpaces(): Promise<SubmissionSpace[]> {
         ]);
 
       const teacherNames = new Map(
-        (teachersResult.data ?? []).map((t: any) => [t.id, t.full_name])
+        rows<PersonRow>(teachersResult.data).map((t) => [t.id, t.full_name])
       );
       const departmentNames = new Map(
-        (departmentsResult.data ?? []).map((d: any) => [d.id, d.name])
+        rows<NameRow>(departmentsResult.data).map((d) => [d.id, d.name])
       );
       const subjectNames = new Map(
-        (subjectsResult.data ?? []).map((s: any) => [s.id, s.name])
+        rows<NameRow>(subjectsResult.data).map((s) => [s.id, s.name])
       );
       const submissionCounts = new Map<string, number>();
-      (countsResult.data ?? []).forEach((s: any) => {
+      rows<{ space_id: string }>(countsResult.data).forEach((s) => {
         submissionCounts.set(s.space_id, (submissionCounts.get(s.space_id) ?? 0) + 1);
       });
       const classNames = new Map<string, string[]>();
-      (classLinksResult.data ?? []).forEach((link: any) => {
+      rows<ClassLinkRow>(classLinksResult.data).forEach((link) => {
         const classes = Array.isArray(link.academic_classes)
           ? link.academic_classes
-          : [link.academic_classes].filter(Boolean);
-        const labels = classes.map((c: any) => c.name ?? c.code);
+          : link.academic_classes
+            ? [link.academic_classes]
+            : [];
+        const labels = classes.map((c) => c.name ?? c.code);
         classNames.set(link.space_id, [...(classNames.get(link.space_id) ?? []), ...labels]);
       });
 
@@ -195,20 +260,25 @@ export async function getAcademicOptions(): Promise<AcademicOptions> {
   const supabaseAdmin = createSupabaseAdminClient();
   const universityId = currentUser.universityId;
 
+  // Avec le nom du département ; sans lui si la relation n'est pas disponible
+  const withDepartment = async (table: "academic_classes" | "subjects", columns: string) => {
+    const run = (select: string) => {
+      const query = supabaseAdmin
+        .from(table)
+        .select(select)
+        .eq("university_id", universityId)
+        .eq("is_active", true);
+      return table === "academic_classes"
+        ? query.order("level", { ascending: true }).order("name", { ascending: true })
+        : query.order("name", { ascending: true });
+    };
+    const result = await run(`${columns},departments(name)`);
+    return result.error ? run(columns) : result;
+  };
+
   const [classesResult, subjectsResult, usersResult] = await Promise.all([
-    supabaseAdmin
-      .from("academic_classes")
-      .select("id,name,code,level,academic_year")
-      .eq("university_id", universityId)
-      .eq("is_active", true)
-      .order("level", { ascending: true })
-      .order("name", { ascending: true }),
-    supabaseAdmin
-      .from("subjects")
-      .select("id,name,code")
-      .eq("university_id", universityId)
-      .eq("is_active", true)
-      .order("name", { ascending: true }),
+    withDepartment("academic_classes", "id,name,code,level,academic_year"),
+    withDepartment("subjects", "id,name,code"),
     supabaseAdmin
       .from("users")
       .select(
@@ -220,31 +290,27 @@ export async function getAcademicOptions(): Promise<AcademicOptions> {
   ]);
 
   return {
-    classes: (classesResult.data ?? []).map((item: any) => ({
+    // Filière, semestre, type de groupe et capacité n'existent pas (encore) en base
+    classes: rows<AcademicClassRow>(classesResult.data).map((item) => ({
       id: item.id,
       name: item.name,
       code: item.code,
       level: item.level,
-      department: item.department ?? "",
-      filiere: item.filiere ?? item.level,
-      semester: item.semester ?? undefined,
-      groupType: item.group_type ?? undefined,
-      capacity: item.capacity ?? undefined,
+      department: one(item.departments)?.name ?? "Autres",
+      filiere: item.level,
       academicYear: item.academic_year
     })),
-    subjects: (subjectsResult.data ?? []).map((item: any) => ({
+    subjects: rows<SubjectRow>(subjectsResult.data).map((item) => ({
       id: item.id,
       name: item.name,
       code: item.code,
-      department: item.department ?? undefined,
-      coefficient: item.coefficient ?? undefined,
-      credits: item.credits ?? undefined
+      department: one(item.departments)?.name ?? undefined
     })),
-    students: (usersResult.data ?? [])
-      .filter((item: any) => item.role === "student")
+    students: rows<UserRow>(usersResult.data)
+      .filter((item) => item.role === "student")
       .map(mapAdminUserWithoutUniversity),
-    teachers: (usersResult.data ?? [])
-      .filter((item: any) => item.role === "teacher")
+    teachers: rows<UserRow>(usersResult.data)
+      .filter((item) => item.role === "teacher")
       .map(mapAdminUserWithoutUniversity)
   };
 }
@@ -405,13 +471,26 @@ export async function getSpaceTracking(spaceId: string): Promise<SpaceTracking |
       .order("submitted_at", { ascending: false })
   ]);
 
-  const classIds = (classLinksResult.data ?? []).map((l: any) => l.class_id);
-  const classNames = (classLinksResult.data ?? []).map((l: any) => {
-    const c = Array.isArray(l.academic_classes) ? l.academic_classes[0] : l.academic_classes;
+  const classLinks = rows<Omit<ClassLinkRow, "space_id">>(classLinksResult.data);
+  const classIds = classLinks.map((l) => l.class_id);
+  const classNames = classLinks.map((l) => {
+    const c = one(l.academic_classes);
     return c?.name ?? c?.code ?? "Classe";
   });
 
-  let allStudents: any[] = [];
+  type StudentRow = { id: string; full_name: string; student_number: string | null };
+  type TrackedSubmission = {
+    id: string;
+    student_id: string;
+    file_name: string;
+    file_size_mb: number | string;
+    submitted_at: string;
+    status: SubmissionStatus;
+    is_late: boolean;
+  };
+  type TrackedReview = { submission_id: string; grade: number | null; grade_max: number | null };
+
+  let allStudents: StudentRow[] = [];
   if (classIds.length > 0) {
     const { data: memberships } = await supabaseAdmin
       .from("class_students")
@@ -419,7 +498,7 @@ export async function getSpaceTracking(spaceId: string): Promise<SpaceTracking |
       .in("class_id", classIds);
 
     const studentIds = [
-      ...new Set((memberships ?? []).map((m: any) => m.student_id as string))
+      ...new Set(rows<{ student_id: string }>(memberships).map((m) => m.student_id))
     ];
 
     if (studentIds.length > 0) {
@@ -427,23 +506,23 @@ export async function getSpaceTracking(spaceId: string): Promise<SpaceTracking |
         .from("users")
         .select("id,full_name,student_number")
         .in("id", studentIds);
-      allStudents = userRows ?? [];
+      allStudents = rows<StudentRow>(userRows);
     }
   }
 
-  const subMap = new Map<string, any>();
-  for (const s of submissionsResult.data ?? []) {
+  const subMap = new Map<string, TrackedSubmission>();
+  for (const s of rows<TrackedSubmission>(submissionsResult.data)) {
     if (!subMap.has(s.student_id)) subMap.set(s.student_id, s);
   }
 
   const submissionIds = [...subMap.values()].map((s) => s.id);
-  const reviewMap = new Map<string, any>();
+  const reviewMap = new Map<string, TrackedReview>();
   if (submissionIds.length > 0) {
     const { data: reviews } = await supabaseAdmin
       .from("reviews")
       .select("submission_id,grade,grade_max,comment,decision")
       .in("submission_id", submissionIds);
-    for (const r of reviews ?? []) {
+    for (const r of rows<TrackedReview>(reviews)) {
       reviewMap.set(r.submission_id, r);
     }
   }
@@ -475,6 +554,7 @@ export async function getSpaceTracking(spaceId: string): Promise<SpaceTracking |
     totalPending,
     students: allStudents.map((student) => {
       const sub = subMap.get(student.id);
+      const review = sub ? reviewMap.get(sub.id) : undefined;
       return {
         id: student.id,
         fullName: student.full_name,
@@ -486,9 +566,7 @@ export async function getSpaceTracking(spaceId: string): Promise<SpaceTracking |
               submittedAt: formatDate(sub.submitted_at) ?? "",
               status: sub.status,
               grade:
-                reviewMap.get(sub.id)?.grade != null
-                  ? `${reviewMap.get(sub.id).grade}/${reviewMap.get(sub.id).grade_max ?? 20}`
-                  : undefined,
+                review?.grade != null ? `${review.grade}/${review.grade_max ?? 20}` : undefined,
               isLate: Boolean(sub.is_late),
               sizeMb: Number(sub.file_size_mb)
             }
@@ -514,88 +592,113 @@ export async function getAdminDashboard(): Promise<AdminDashboard> {
   if (!currentUser || !["admin", "superadmin"].includes(currentUser.role)) return empty;
 
   const supabaseAdmin = createSupabaseAdminClient();
-  const universityId = currentUser.universityId;
+
+  try {
+    return await loadAdminDashboard(supabaseAdmin, currentUser.universityId);
+  } catch (error) {
+    Sentry.captureException(error);
+    return empty;
+  }
+}
+
+export async function loadAdminDashboard(
+  supabaseAdmin: ReturnType<typeof createSupabaseAdminClient>,
+  universityId: string
+): Promise<AdminDashboard> {
+  type SpaceRow = { id: string; title: string; type: string; deadline: string; teacher_id: string };
+  type RecentRow = {
+    id: string;
+    submitted_at: string;
+    is_late: boolean;
+    users: Embedded<{ full_name: string }>;
+    submission_spaces: Embedded<{ title: string }>;
+  };
+  type ClassRow = { id: string; name: string; code: string; level: string };
+  type TeacherRow = { id: string; full_name: string; email: string };
 
   const { data: spacesData } = await supabaseAdmin
     .from("submission_spaces")
-    .select("id,title,type,deadline,teacher_id,is_active")
+    .select("id,title,type,deadline,teacher_id")
     .eq("university_id", universityId)
     .eq("is_active", true)
     .order("deadline", { ascending: true })
     .limit(20);
+  const spaces = rows<SpaceRow>(spacesData);
+  const spaceIds = spaces.map((s) => s.id);
+  const teacherIds = [...new Set(spaces.map((s) => s.teacher_id))];
 
-  const spaceIds = (spacesData ?? []).map((s: any) => s.id);
-  const teacherIds = [...new Set((spacesData ?? []).map((s: any) => s.teacher_id))];
+  const [teachersRes, allTeachersRes, classesRes, recentRes, classLinks, deposits] = await Promise.all([
+    teacherIds.length > 0
+      ? supabaseAdmin.from("users").select("id,full_name").in("id", teacherIds)
+      : Promise.resolve({ data: [] }),
+    supabaseAdmin
+      .from("users")
+      .select("id,full_name,email")
+      .eq("university_id", universityId)
+      .eq("role", "teacher")
+      .eq("is_active", true),
+    supabaseAdmin
+      .from("academic_classes")
+      .select("id,name,code,level")
+      .eq("university_id", universityId)
+      .eq("is_active", true),
+    spaceIds.length > 0
+      ? supabaseAdmin
+          .from("submissions")
+          .select("id,submitted_at,is_late,users(full_name),submission_spaces(title)")
+          .in("space_id", spaceIds)
+          .order("submitted_at", { ascending: false })
+          .limit(8)
+      : Promise.resolve({ data: [] }),
+    fetchAllIn<ClassLinkRow>(spaceIds, (ids, from, to) =>
+      supabaseAdmin
+        .from("submission_space_classes")
+        .select("space_id,class_id,academic_classes(id,name,code)")
+        .in("space_id", ids)
+        .range(from, to)
+    ),
+    // Tous les dépôts des espaces actifs (pas seulement les plus récents)
+    fetchAllIn<{ space_id: string; student_id: string }>(spaceIds, (ids, from, to) =>
+      supabaseAdmin.from("submissions").select("space_id,student_id").in("space_id", ids).range(from, to)
+    )
+  ]);
 
-  const [teachersRes, classLinksRes, submissionsRes, allTeachersRes, classesRes, classStudentsRes] =
-    await Promise.all([
-      teacherIds.length > 0
-        ? supabaseAdmin.from("users").select("id,full_name").in("id", teacherIds)
-        : Promise.resolve({ data: [] }),
-      spaceIds.length > 0
-        ? supabaseAdmin
-            .from("submission_space_classes")
-            .select("space_id,academic_classes(id,name,code)")
-            .in("space_id", spaceIds)
-        : Promise.resolve({ data: [] }),
-      spaceIds.length > 0
-        ? supabaseAdmin
-            .from("submissions")
-            .select(
-              "space_id,id,student_id,submitted_at,is_late,users(full_name),submission_spaces(title)"
-            )
-            .in("space_id", spaceIds)
-            .order("submitted_at", { ascending: false })
-            .limit(20)
-        : Promise.resolve({ data: [] }),
-      supabaseAdmin
-        .from("users")
-        .select("id,full_name,email")
-        .eq("university_id", universityId)
-        .eq("role", "teacher")
-        .eq("is_active", true),
-      supabaseAdmin
-        .from("academic_classes")
-        .select("id,name,code,level")
-        .eq("university_id", universityId)
-        .eq("is_active", true),
-      supabaseAdmin
-        .from("class_students")
-        .select("class_id,student_id")
-        .in(
-          "class_id",
-          (
-            await supabaseAdmin
-              .from("academic_classes")
-              .select("id")
-              .eq("university_id", universityId)
-              .eq("is_active", true)
-          ).data?.map((c: any) => c.id) ?? []
-        )
-    ]);
-
-  const teacherNames = new Map(
-    (teachersRes.data ?? []).map((t: any) => [t.id, t.full_name])
+  const classes = rows<ClassRow>(classesRes.data);
+  const memberships = await fetchAllIn<{ class_id: string; student_id: string }>(
+    classes.map((c) => c.id),
+    (ids, from, to) =>
+      supabaseAdmin.from("class_students").select("class_id,student_id").in("class_id", ids).range(from, to)
   );
 
+  const studentsByClass = new Map<string, Set<string>>();
+  for (const m of memberships) {
+    if (!studentsByClass.has(m.class_id)) studentsByClass.set(m.class_id, new Set());
+    studentsByClass.get(m.class_id)!.add(m.student_id);
+  }
+
   const classNamesBySpace = new Map<string, string[]>();
-  for (const link of classLinksRes.data ?? []) {
-    const cls = Array.isArray(link.academic_classes)
-      ? link.academic_classes[0]
-      : link.academic_classes;
-    if (!cls) continue;
-    classNamesBySpace.set(link.space_id, [
-      ...(classNamesBySpace.get(link.space_id) ?? []),
-      cls.name ?? cls.code
-    ]);
+  const expectedBySpace = new Map<string, Set<string>>();
+  for (const link of classLinks) {
+    const cls = one(link.academic_classes);
+    if (cls) {
+      classNamesBySpace.set(link.space_id, [...(classNamesBySpace.get(link.space_id) ?? []), cls.name ?? cls.code]);
+    }
+    const expected = expectedBySpace.get(link.space_id) ?? new Set<string>();
+    for (const sid of studentsByClass.get(link.class_id) ?? []) expected.add(sid);
+    expectedBySpace.set(link.space_id, expected);
   }
 
-  const subCountBySpace = new Map<string, number>();
-  for (const s of submissionsRes.data ?? []) {
-    subCountBySpace.set(s.space_id, (subCountBySpace.get(s.space_id) ?? 0) + 1);
+  // Un étudiant compte une fois par espace, même s'il a redéposé
+  const submittersBySpace = new Map<string, Set<string>>();
+  for (const d of deposits) {
+    if (!submittersBySpace.has(d.space_id)) submittersBySpace.set(d.space_id, new Set());
+    submittersBySpace.get(d.space_id)!.add(d.student_id);
   }
+  const submittedStudents = new Set(deposits.map((d) => d.student_id));
 
-  const activeSpaces = (spacesData ?? []).map((s: any) => ({
+  const teacherNames = new Map(rows<PersonRow>(teachersRes.data).map((t) => [t.id, t.full_name]));
+
+  const activeSpaces = spaces.map((s) => ({
     id: s.id,
     title: s.title,
     type: s.type,
@@ -603,29 +706,18 @@ export async function getAdminDashboard(): Promise<AdminDashboard> {
     classes: classNamesBySpace.get(s.id) ?? [],
     deadline: formatDate(s.deadline) ?? "",
     status: getDeadlineStatus(s.deadline) as import("@/types").SpaceStatus,
-    totalSubmitted: subCountBySpace.get(s.id) ?? 0,
-    totalExpected: 0
+    totalSubmitted: submittersBySpace.get(s.id)?.size ?? 0,
+    totalExpected: expectedBySpace.get(s.id)?.size ?? 0
   }));
 
-  const teachersWithSpace = new Set((spacesData ?? []).map((s: any) => s.teacher_id));
-  const teachersWithoutSpace = (allTeachersRes.data ?? [])
-    .filter((t: any) => !teachersWithSpace.has(t.id))
-    .map((t: any) => ({ id: t.id, fullName: t.full_name, email: t.email }));
+  const teachersWithSpace = new Set(teacherIds);
+  const teachersWithoutSpace = rows<TeacherRow>(allTeachersRes.data)
+    .filter((t) => !teachersWithSpace.has(t.id))
+    .map((t) => ({ id: t.id, fullName: t.full_name, email: t.email }));
 
-  const studentsByClass = new Map<string, Set<string>>();
-  for (const cs of classStudentsRes.data ?? []) {
-    if (!studentsByClass.has(cs.class_id))
-      studentsByClass.set(cs.class_id, new Set());
-    studentsByClass.get(cs.class_id)!.add(cs.student_id);
-  }
-
-  const submittedStudents = new Set(
-    (submissionsRes.data ?? []).map((s: any) => s.student_id)
-  );
-
-  const classStats = (classesRes.data ?? [])
-    .map((c: any) => {
-      const students = studentsByClass.get(c.id) ?? new Set();
+  const classStats = classes
+    .map((c) => {
+      const students = studentsByClass.get(c.id) ?? new Set<string>();
       const submitted = [...students].filter((sid) => submittedStudents.has(sid)).length;
       const total = students.size;
       return {
@@ -640,19 +732,13 @@ export async function getAdminDashboard(): Promise<AdminDashboard> {
     })
     .sort((a, b) => b.totalStudents - a.totalStudents);
 
-  const recentSubmissions = (submissionsRes.data ?? []).slice(0, 8).map((s: any) => {
-    const user = Array.isArray(s.users) ? s.users[0] : s.users;
-    const space = Array.isArray(s.submission_spaces)
-      ? s.submission_spaces[0]
-      : s.submission_spaces;
-    return {
-      id: s.id,
-      studentName: user?.full_name ?? "Étudiant",
-      spaceTitle: space?.title ?? "Espace",
-      submittedAt: formatDate(s.submitted_at) ?? "",
-      isLate: Boolean(s.is_late)
-    };
-  });
+  const recentSubmissions = rows<RecentRow>(recentRes.data).map((s) => ({
+    id: s.id,
+    studentName: one(s.users)?.full_name ?? "Étudiant",
+    spaceTitle: one(s.submission_spaces)?.title ?? "Espace",
+    submittedAt: formatDate(s.submitted_at) ?? "",
+    isLate: Boolean(s.is_late)
+  }));
 
   return { activeSpaces, classStats, teachersWithoutSpace, recentSubmissions };
 }
@@ -669,7 +755,17 @@ export async function getNotifications(): Promise<Notification[]> {
 
   if (error || !data) return [];
 
-  return data.map((n: any) => ({
+  type NotificationRow = {
+    id: string;
+    type: Notification["type"];
+    title: string;
+    body: string;
+    is_read: boolean;
+    created_at: string;
+    link: string | null;
+    meta: Notification["meta"] | null;
+  };
+  return rows<NotificationRow>(data).map((n) => ({
     id: n.id,
     type: n.type,
     title: n.title,
@@ -713,8 +809,16 @@ export async function getAuditLogs(limit = 50): Promise<AuditLog[]> {
     .order("created_at", { ascending: false })
     .limit(limit);
 
-  return (data ?? []).map((row: any) => {
-    const actor = Array.isArray(row.users) ? row.users[0] : row.users;
+  type AuditRow = {
+    id: string;
+    action: string;
+    resource_type: string | null;
+    resource_id: string | null;
+    created_at: string;
+    users: Embedded<{ full_name: string; email: string }>;
+  };
+  return rows<AuditRow>(data).map((row) => {
+    const actor = one(row.users);
     return {
       id: row.id,
       action: row.action,
@@ -729,8 +833,8 @@ export async function getAuditLogs(limit = 50): Promise<AuditLog[]> {
 
 // ─── Helpers privés ───────────────────────────────────────────────────────────
 
-async function filterSpacesForUser(
-  spacesData: any[],
+async function filterSpacesForUser<T extends { id: string }>(
+  spacesData: T[],
   currentUser: { id: string; role: string; universityId: string },
   supabaseAdmin: ReturnType<typeof createSupabaseAdminClient>
 ) {
@@ -743,7 +847,7 @@ async function filterSpacesForUser(
 
   if (membershipsError) return spacesData;
 
-  const classIds = (memberships ?? []).map((item: any) => item.class_id);
+  const classIds = rows<{ class_id: string }>(memberships).map((item) => item.class_id);
 
   const { data: links, error: linksError } = await supabaseAdmin
     .from("submission_space_classes")
@@ -752,11 +856,10 @@ async function filterSpacesForUser(
 
   if (linksError) return spacesData;
 
-  const linkedSpaceIds = new Set((links ?? []).map((item: any) => item.space_id));
+  const linkRows = rows<{ space_id: string; class_id: string }>(links);
+  const linkedSpaceIds = new Set(linkRows.map((item) => item.space_id));
   const visibleSpaceIds = new Set(
-    (links ?? [])
-      .filter((item: any) => classIds.includes(item.class_id))
-      .map((item: any) => item.space_id)
+    linkRows.filter((item) => classIds.includes(item.class_id)).map((item) => item.space_id)
   );
 
   return spacesData.filter(
@@ -764,7 +867,7 @@ async function filterSpacesForUser(
   );
 }
 
-function mapAdminUserWithoutUniversity(user: any): AdminUser {
+function mapAdminUserWithoutUniversity(user: UserRow): AdminUser {
   return {
     id: user.id,
     email: user.email,
@@ -800,7 +903,7 @@ function getDeadlineStatus(value: string) {
   return "open";
 }
 
-function mapSubmission(submission: any): Submission {
+function mapSubmission(submission: SubmissionViewRow): Submission {
   return {
     id: submission.id,
     spaceId: submission.space_id ?? "",

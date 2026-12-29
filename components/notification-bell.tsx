@@ -13,6 +13,7 @@ import {
   X
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { Route } from "next";
 import type { Notification, NotificationType } from "@/types";
 
 function relativeTime(iso: string) {
@@ -44,7 +45,7 @@ function NotifItem({ notif, onRead }: { notif: Notification; onRead: (id: string
 
   return (
     <Link
-      href={(notif.link ?? "/notifications") as any}
+      href={(notif.link ?? "/notifications") as Route}
       onClick={() => { if (!notif.isRead) onRead(notif.id); }}
       className={cn(
         "flex gap-3 px-4 py-3 transition hover:bg-slate-50",

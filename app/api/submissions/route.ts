@@ -212,10 +212,10 @@ export async function POST(request: Request) {
   // Notifications après la réponse (after() : exécuté même une fois la réponse envoyée sur Vercel)
   //  - prof : notification in-app + email
   //  - étudiant : récépissé sur WhatsApp (si plan + accord + numéro)
-  const teacherId = (space as any).teacher_id as string | undefined;
-  const spaceTitle = (space as any).title ?? space.id;
-  const submissionId = (submission as any).id as string;
-  const receivedAt = new Date((submission as any).submitted_at ?? Date.now());
+  const teacherId: string | undefined = space.teacher_id;
+  const spaceTitle: string = space.title ?? space.id;
+  const submissionId: string = submission.id;
+  const receivedAt = new Date(submission.submitted_at ?? Date.now());
 
   after(async () => {
     const tasks: Promise<unknown>[] = [];
@@ -232,7 +232,14 @@ export async function POST(request: Request) {
             link: `/submissions/${submissionId}`,
             is_read: false,
           })
-        ),
+        ).then(({ error }) => {
+          if (error) {
+            Sentry.captureMessage("Notification in-app non enregistrée (dépôt)", {
+              level: "error",
+              extra: { code: error.code, message: error.message },
+            });
+          }
+        }),
         Promise.resolve(
           supabaseAdmin.from("users").select("email,full_name").eq("id", teacherId).single()
         ).then(({ data: teacher }) => {
@@ -242,7 +249,7 @@ export async function POST(request: Request) {
             teacherName: teacher.full_name ?? "Professeur",
             studentName: currentUser.fullName,
             spaceTitle,
-            spaceType: (space as any).type ?? "",
+            spaceType: space.type ?? "",
             submissionId,
             fileName: file.name,
             submittedAt: receivedAt.toLocaleString("fr-FR", { timeZone: "Africa/Dakar" }),

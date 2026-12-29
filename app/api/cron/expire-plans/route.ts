@@ -43,7 +43,8 @@ async function runCron() {
     return NextResponse.json({ downgraded: 0, message: "Aucun plan expiré" });
   }
 
-  const ids = expired.map((u: any) => u.id);
+  const unis = expired as { id: string; name: string; plan: string; plan_expires_at: string }[];
+  const ids = unis.map((u) => u.id);
 
   const { error: updateError } = await supabaseAdmin
     .from("universities")
@@ -56,13 +57,13 @@ async function runCron() {
     return NextResponse.json({ error: updateError.message }, { status: 500 });
   }
 
-  for (const uni of expired as any[]) {
+  for (const uni of unis) {
     console.log(`Plan expiré: ${uni.name} (${uni.plan} → free)`);
   }
 
   return NextResponse.json({
     downgraded: expired.length,
-    universities: (expired as any[]).map((u: any) => ({ id: u.id, name: u.name, was: u.plan })),
+    universities: unis.map((u) => ({ id: u.id, name: u.name, was: u.plan })),
     message: `${expired.length} université(s) rétrogradée(s) vers le plan gratuit`
   });
 }

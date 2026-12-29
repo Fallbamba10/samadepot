@@ -14,9 +14,6 @@ const config = [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
       ],
-      // Les lignes Supabase ne sont pas encore typées (pas de types générés) :
-      // signalé, mais non bloquant tant que la migration n'est pas faite.
-      "@typescript-eslint/no-explicit-any": "warn",
       // Les apostrophes du texte français sont sans danger en JSX.
       "react/no-unescaped-entities": "off",
     },
